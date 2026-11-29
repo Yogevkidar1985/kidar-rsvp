@@ -159,6 +159,38 @@ export default function TablesPage() {
     if (error) return toast(dbError(error), true);
     toast(`נוצרו ${wizard.count} שולחנות, ${wizard.count * wizard.capacity} מקומות`); setWizard(null); await reload();
   }
+  // ---- the size of the hall, changed at any time: how many tables and how many seats at each ----
+  const usual = (() => { const m = new Map<number, number>(); for (const t of tables) m.set(t.capacity, (m.get(t.capacity) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10; })();
+  const [hallSize, setHallSize] = useState<{ count: number; capacity: number } | null>(null);
+  const hallNow = hallSize ?? { count: tables.length, capacity: usual };
+  const hallDirty = !!hallSize && (hallSize.count !== tables.length || hallSize.capacity !== usual || tables.some((t) => t.capacity !== hallSize.capacity));
+  async function resizeHall() {
+    const want = hallNow;
+    if (want.count < 1 || want.capacity < 1) return toast('צריך לפחות שולחן אחד ומקום אחד.', true);
+    const going = sorted.slice(want.count);                                   // the highest numbers go first
+    const moved = going.reduce((n, t) => n + (loads.get(t.id)?.guests.length ?? 0), 0);
+    if (moved && !window.confirm(`בשולחנות שיוסרו יושבות ${moved} משפחות. הן יחזרו לרשימת הממתינים לשיבוץ. להמשיך?`)) return;
+    setBusy(true);
+    await mark(`לפני שינוי ל-${want.count} שולחנות של ${want.capacity}`);
+    let failed = '';
+    if (going.length) { const { error } = await db.from('tables').delete().in('id', going.map((t) => t.id)); if (error) failed = dbError(error); }
+    const keep = sorted.slice(0, want.count);
+    // a table that already seats more than the new size keeps its size: nobody is pushed off a chair
+    const tight = keep.filter((t) => (loads.get(t.id)?.used ?? 0) > want.capacity);
+    const resize = keep.filter((t) => t.capacity !== want.capacity && !tight.includes(t));
+    if (!failed && resize.length) { const { error } = await db.from('tables').update({ capacity: want.capacity }).in('id', resize.map((t) => t.id)); if (error) failed = dbError(error); }
+    const add = want.count - keep.length;
+    const cols = want.count <= 6 ? 3 : want.count <= 12 ? 4 : 5;
+    if (!failed && add > 0) {
+      let n = Math.max(0, ...keep.map((t) => numOf(t.name) ?? 0));
+      const rows = Array.from({ length: add }, (_, i) => ({ event_id: event.id, name: `שולחן ${++n}`, capacity: want.capacity, shape: 'round' as Shape, ...(({ x, y }) => ({ pos_x: x, pos_y: y }))(gridSpot(keep.length + i, want.count, cols)) }));
+      const { error } = await db.from('tables').insert(rows); if (error) failed = dbError(error);
+    }
+    if (!failed) await Promise.all(keep.map((t, i) => { const p = gridSpot(i, want.count, cols); return db.from('tables').update({ pos_x: p.x, pos_y: p.y }).eq('id', t.id); }));
+    setBusy(false); setHallSize(null); setSel(null); await reload();
+    if (failed) return toast(failed, true);
+    toast(`האולם עודכן: ${want.count} שולחנות, ${want.count * want.capacity} מקומות${tight.length ? `. ${tight.length} שולחנות נשארו בגודלם כי יושבים בהם יותר אנשים` : ''}`);
+  }
   async function tidy() {
     const cols = tables.length <= 6 ? 3 : tables.length <= 12 ? 4 : 5;
     await mark('לפני סידור בשורות');
@@ -252,6 +284,27 @@ export default function TablesPage() {
           <p className="mb-3 text-sm text-muted">לפני כל שינוי בסידור נשמרת גרסה. אפשר לחזור לכל אחת מהן, וגם לשמור נקודת שחזור בשם משלכם.</p>
           <VersionsList eventId={event.id} kind="seating" canEdit={canEdit} stamp={verStamp} onRestored={() => { setUndo([]); setRedo([]); setShowVersions(false); void reload(); }} />
         </Modal>
+      )}
+      {canEdit && tables.length > 0 && (
+        <section className="card hsize no-print" data-testid="hall-size">
+          <div className="hsize__title"><b>גודל האולם</b><span>{hallNow.count} שולחנות × {hallNow.capacity} מקומות = <strong>{hallNow.count * hallNow.capacity}</strong> מקומות</span></div>
+          <div className="hsize__fields">
+            {([['count', 'מספר שולחנות', 1, 60], ['capacity', 'מקומות בכל שולחן', 1, 30]] as const).map(([k, label, min, max]) => (
+              <div key={k} className="hsize__step">
+                <span>{label}</span>
+                <div>
+                  <button type="button" aria-label={`${label}: פחות`} disabled={busy || hallNow[k] <= min} onClick={() => setHallSize({ ...hallNow, [k]: Math.max(min, hallNow[k] - 1) })}>−</button>
+                  <input type="number" inputMode="numeric" min={min} max={max} aria-label={label} data-testid={`hall-${k}`} value={hallNow[k]} onChange={(e) => setHallSize({ ...hallNow, [k]: Math.min(max, Math.max(min, Math.round(Number(e.target.value) || min))) })} />
+                  <button type="button" aria-label={`${label}: יותר`} disabled={busy || hallNow[k] >= max} onClick={() => setHallSize({ ...hallNow, [k]: Math.min(max, hallNow[k] + 1) })}>+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {hallDirty && <div className="hsize__go">
+            <button type="button" className="btn" data-testid="hall-save" disabled={busy} onClick={resizeHall}>{busy ? 'מעדכנים…' : `עדכון ל-${hallNow.count} שולחנות של ${hallNow.capacity}`}</button>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setHallSize(null)}>ביטול</button>
+          </div>}
+        </section>
       )}
       {!tables.length ? (
         <Empty title="עדיין אין שולחנות">

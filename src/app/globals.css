@@ -882,3 +882,22 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 @media (max-width: 359px) { .gcard__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .inv-venue-note { margin: 6px 0 0; text-align: center; font: 400 calc(15px * var(--inv-scale, 1)) / 1.4 var(--inv-font); letter-spacing: .08em; color: var(--inv-dim); }
+
+/* The size of the hall on the seating page: two steppers and the total, always in reach. */
+.hsize { display: grid; gap: 12px; margin-bottom: 12px; padding: 16px; }
+.hsize__title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.hsize__title b { font-size: 17px; font-weight: 600; }
+.hsize__title span { font-size: 13px; color: #566074; }
+.hsize__title strong { font-size: 17px; font-weight: 700; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.hsize__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hsize__step { display: grid; gap: 4px; min-width: 0; }
+.hsize__step > span { font-size: 13px; font-weight: 500; color: #3d4763; }
+.hsize__step > div { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; border: 1px solid #d8dee8; border-radius: 12px; overflow: hidden; background: #fff; }
+.hsize__step button { min-height: 48px; border: 0; background: var(--color-paper); font-size: 22px; line-height: 1; color: var(--color-ink); cursor: pointer; }
+.hsize__step button:disabled { opacity: .35; cursor: default; }
+.hsize__step input { min-width: 0; border: 0; border-inline: 1px solid #d8dee8; text-align: center; font: 700 20px/1 inherit; font-variant-numeric: tabular-nums; color: var(--color-text); background: #fff; -moz-appearance: textfield; appearance: textfield; }
+.hsize__step input::-webkit-outer-spin-button, .hsize__step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hsize__step input:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -3px; }
+.hsize__go { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.hsize__go .btn { width: 100%; }
+@media (min-width: 640px) { .hsize { grid-template-columns: auto minmax(0, 420px) auto; align-items: end; } .hsize__title { display: grid; } .hsize__go { grid-template-columns: auto auto; } }
