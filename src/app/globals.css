@@ -901,3 +901,27 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .hsize__go { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .hsize__go .btn { width: 100%; }
 @media (min-width: 640px) { .hsize { grid-template-columns: auto minmax(0, 420px) auto; align-items: end; } .hsize__title { display: grid; } .hsize__go { grid-template-columns: auto auto; } }
+
+/* ---- Three ways to see the guests on a phone: cards, one row per family, rows gathered by answer ---- */
+.gmodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 4px; border-radius: 12px; background: #eef1f5; }
+.gmodes button { min-height: 40px; border: 0; border-radius: 8px; background: none; font-size: 14px; font-weight: 500; color: #566074; cursor: pointer; transition: background-color .15s, color .15s; }
+.gmodes button[aria-pressed="true"] { background: #fff; color: var(--color-text); font-weight: 600; box-shadow: 0 1px 2px rgb(16 24 40 / .12); }
+.grow { --tone: #8a94a6; --tint: #eef1f5; --deep: #3d4763; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 56px; padding: 4px 12px 4px 8px; border-inline-start: 4px solid var(--tone); }
+.grow--attending { --tone: #1e9a6c; --tint: #e7f4ee; --deep: #12694a; }
+.grow--maybe { --tone: #d99a2b; --tint: #fbf1df; --deep: #8a5a10; }
+.grow--declined { --tone: #d94a4a; --tint: #fbeaea; --deep: #b03a3a; }
+.grow__pick { display: grid; place-items: center; width: 40px; height: 40px; margin-inline-start: -4px; }
+.grow__main { display: grid; gap: 0; min-width: 0; min-height: 48px; align-content: center; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.grow__name { font-size: 16px; line-height: 1.3; font-weight: 600; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grow__sub { font-size: 12px; line-height: 1.4; color: #566074; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grow__n { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--tint); color: var(--deep); font-size: 15px; font-variant-numeric: tabular-nums; }
+.grow__st { padding: 4px 8px; border-radius: 999px; background: var(--tint); color: var(--deep); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.grow.is-picked { background: #f3f6fb; }
+.gcard__fold { justify-self: end; min-height: 32px; margin: -4px -4px -8px; padding: 0 8px; border: 0; background: none; font-size: 13px; font-weight: 500; color: #566074; cursor: pointer; }
+.ghead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 12px; border-radius: 10px; font-size: 13px; color: #3d4763; background: #eef1f5; }
+.ghead:first-child { margin-top: 0; }
+.ghead b { font-size: 15px; font-weight: 700; }
+.ghead--attending { background: #e7f4ee; color: #12694a; }
+.ghead--maybe { background: #fbf1df; color: #8a5a10; }
+.ghead--declined { background: #fbeaea; color: #b03a3a; }
+@media (max-width: 359px) { .grow__st { display: none; } }

@@ -50,6 +50,32 @@ try {
   await p.screenshot({ path: path.join(out, 'delete-undo.png') });
   await p.locator('[data-testid=undo-delete] button').click(); await sleep(3000);
   check('"undo" brings all three back', (await count()) === 5 && (await cards()) === 5, `${await count()} ${await cards()}`);
+  // ---- the other ways to see the list ----
+  {
+    const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    const tapMode = async (label) => { await p.locator('[data-testid=guest-modes] button', { hasText: label }).evaluate((b) => { b.scrollIntoView({ block: 'center' }); b.click(); }); await sleep(500); };
+    await sql(`update guests set status = 'maybe' where family_name = 'משפחת גולן'`); await sql(`update guests set status = 'declined', adults = 0 where family_name = 'משפחת דיין'`); await sql(`update guests set status = 'pending', adults = 0 where family_name = 'משפחת הראל'`);
+    await p.reload({ waitUntil: 'networkidle' }); await sleep(700);
+    await tapMode('רשימה');
+    const rowsH = await p.$$eval('[data-testid=guests-cards] > li.grow', (ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height)));
+    check('"list": one short row per family, far more on a screen than cards', rowsH.length === 5 && rowsH.every((h) => h >= 48 && h <= 72) && await fits(), rowsH.join());
+    await p.screenshot({ path: path.join(out, 'modes-list.png') });
+    await js(p.locator('[data-testid=guests-cards] > li.grow', { hasText: 'משפחת אלון' }).locator('.grow__main')); await sleep(400);
+    check('a tap on a row opens that family\'s full card, with its actions', (await p.locator('[data-testid=guests-cards] > li.gcard').count()) === 1 && (await p.locator('[data-testid=guests-cards] > li.gcard [data-testid=card-delete]').count()) === 1 && (await p.locator('[data-testid=guests-cards] > li.grow').count()) === 4);
+    await js(p.locator('.gcard__fold')); await sleep(300);
+    check('and it folds back', (await p.locator('[data-testid=guests-cards] > li.grow').count()) === 5);
+    await js(p.locator('[data-testid=guests-cards] > li.grow', { hasText: 'משפחת אלון' }).locator('input[type=checkbox]')); await sleep(300);
+    check('a family can be ticked from its row, and the selection bar appears', (await p.locator('[data-testid=bulk]').count()) === 1);
+    await js(p.locator('[data-testid=guests-cards] > li.grow', { hasText: 'משפחת אלון' }).locator('input[type=checkbox]')); await sleep(200);
+    await tapMode('לפי תשובה');
+    const heads = await p.$$eval('[data-testid=guests-cards] > li.ghead', (ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ')));
+    check('"by answer": the families are gathered under their answer, each with its count', heads.length === 4 && heads[0].includes('מגיעים') && heads[0].includes('2 משפחות') && heads[0].includes('4 אנשים') && heads[1].includes('עדיין לא בטוחים') && heads[3].includes('לא מגיעים') && await fits(), heads.join(' | '));
+    await p.screenshot({ path: path.join(out, 'modes-groups.png') });
+    await p.reload({ waitUntil: 'networkidle' }); await sleep(700);
+    check('the chosen view is remembered on this phone', (await p.locator('[data-testid=guests-cards]').getAttribute('data-mode')) === 'groups');
+    await tapMode('כרטיסים');
+    check('"cards" brings the full cards back', (await p.locator('[data-testid=guests-cards] > li.gcard').count()) === 5);
+  }
   check('the page fits the phone, no errors', (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)) && !errs.length, errs.join('|'));
   await p.locator('[data-testid=guests-cards] > li').first().screenshot({ path: path.join(out, 'delete-card.png') });
   await ctx.close();

@@ -36,6 +36,12 @@ export default function GuestsPage() {
   const [fGroup, setFGroup] = useState('');
   const [fTable, setFTable] = useState('');
   const [vipOnly, setVipOnly] = useState(false);
+  // how the list is drawn on a phone: full cards, one row per family, or rows gathered by answer. The choice is kept on this device.
+  const [mode, setModeRaw] = useState<'cards' | 'list' | 'groups'>('cards');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  useEffect(() => { try { const m = localStorage.getItem('guests:mode'); if (m === 'list' || m === 'groups' || m === 'cards') setModeRaw(m); } catch { /* storage unavailable */ } }, []);
+  const setMode = (m: 'cards' | 'list' | 'groups') => { setModeRaw(m); setOpen(new Set()); try { localStorage.setItem('guests:mode', m); } catch { /* ignore */ } };
+  const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // who put the family on the list: the family itself through the invitation, or the hosts by hand
   const [fSource, setFSource] = useState<'' | 'public' | 'admin'>('');
   const [quick, setQuick] = useState<Quick>('');
@@ -196,81 +202,10 @@ export default function GuestsPage() {
     navigator.clipboard.writeText(list.join('\n')).then(() => toast(`${list.length} מספרים הועתקו`), () => toast('לא הצלחנו להעתיק', true));
   };
 
-  return (
-    <>
-      <PageHead title="מוזמנים" sub={`${guests.length} משפחות ברשימה`}>
-        {canEdit && <button className="btn" onClick={() => openEdit()}>הוספת משפחה</button>}
-      </PageHead>
-
-      <div className="kpis mb-3" data-testid="guest-kpis">
-        {kpis.map((k) => (
-          <button key={k.key} type="button" className={`kpi ${k.on ? 'is-on' : ''} ${k.tone ?? ''}`} aria-pressed={k.on} onClick={k.go}>
-            <b>{k.value}</b><span>{k.label}</span>
-          </button>
-        ))}
-      </div>
-      <div className="tabs mb-3" role="tablist">
-        <button role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>כל המוזמנים</button>
-        <button role="tab" aria-selected={view === 'dups'} data-testid="tab-dups" onClick={() => setView('dups')}>איתור כפילויות{dups.groups.length ? ` (${dups.groups.length})` : ''}</button>
-      </div>
-      {view === 'dups' && <DuplicatesPanel eventId={event.id} guests={guests} tables={tables} groups={dups.groups} merges={dups.merges} canEdit={canEdit}
-        onChanged={async () => { await Promise.all([reload(), dups.refresh()]); }} onEdit={(g) => openEdit(g)} />}
-      {view === 'list' && <>
-      <div className="card mb-3 grid grid-cols-2 gap-2 p-3 lg:grid-cols-[1.4fr_repeat(3,1fr)_auto] [&>input]:col-span-2 lg:[&>input]:col-span-1">
-        <input className="field" type="search" placeholder="חיפוש לפי שם, טלפון או קבוצה" aria-label="חיפוש" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="field" aria-label="סינון לפי סטטוס" value={fStatus} onChange={(e) => setFStatus(e.target.value as GuestStatus | '')}>
-          <option value="">כל הסטטוסים</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-        </select>
-        <select className="field" aria-label="סינון לפי קבוצה" value={fGroup} onChange={(e) => setFGroup(e.target.value)}>
-          <option value="">כל הקבוצות</option>{groups.map((g) => <option key={g}>{g}</option>)}
-        </select>
-        <select className="field" aria-label="סינון לפי שולחן" value={fTable} onChange={(e) => setFTable(e.target.value)}>
-          <option value="">כל השולחנות</option><option value="none">ללא שולחן</option>{tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-        <select className="field" aria-label="סינון לפי מקור" data-testid="f-source" value={fSource} onChange={(e) => setFSource(e.target.value as '' | 'public' | 'admin')}>
-          <option value="">כל המקורות</option><option value="public">נרשמו דרך ההזמנה ({guests.filter((g) => g.source === 'public').length})</option><option value="admin">הוספנו בעצמנו ({guests.filter((g) => g.source !== 'public').length})</option>
-        </select>
-        <label className="flex items-center gap-2 px-2 text-sm font-semibold"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} />VIP בלבד</label>
-      </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">מוצגות {rows.length} מתוך {guests.length}</span>
-        {(q || fStatus || fGroup || fTable || vipOnly || fSource || quick) && <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>ניקוי הסינון</button>}
-        <select className="field !w-auto !min-h-10 !py-1 lg:hidden" aria-label="מיון" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 }); }}>
-          <option value="family_name:1">לפי שם</option><option value="created_at:-1">נרשמו אחרונים</option><option value="created_at:1">נרשמו ראשונים</option><option value="status:1">לפי סטטוס</option><option value="total:-1">לפי מספר משתתפים</option>
-        </select>
-        <span className="ms-auto flex flex-wrap gap-2">
-          <button type="button" className="btn btn-ghost btn-sm" disabled={!rows.length} onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((g) => g.id)))}>{picked.size && picked.size === rows.length ? 'ביטול הבחירה' : 'בחירת כל המוצגים'}</button>
-        </span>
-      </div>
-      {picked.size > 0 && (
-        <div className="bulk mb-3" data-testid="bulk">
-          <b>{picked.size} נבחרו</b>
-          <span className="text-sm text-muted">{chosen.filter((g) => g.phone).length} עם טלפון · {chosen.filter((g) => g.status === 'attending').reduce((n, g) => n + total(g), 0)} מגיעים</span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-sm" onClick={() => exportChosen('xlsx')}>אקסל</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportChosen('csv')}>CSV</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportChosen('vcf')} title="קובץ אנשי קשר לייבוא לטלפון, כדי ליצור רשימת תפוצה ב-WhatsApp">אנשי קשר לטלפון (vCard)</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={copyPhones}>העתקת מספרים</button>
-          </div>
-          {canEdit && <div className="flex flex-wrap items-center gap-2">
-            <input className="field !w-40 !min-h-9 !py-1" list="groups" placeholder="קבוצה" aria-label="קבוצה לכל הנבחרים" value={bulk.group} onChange={(e) => setBulk({ ...bulk, group: e.target.value })} />
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!bulk.group.trim() || busy} onClick={() => bulkSet({ group_name: bulk.group.trim() }, `הקבוצה עודכנה ל-${picked.size} משפחות`)}>שיוך לקבוצה</button>
-            <select className="field !w-auto !min-h-9 !py-1" aria-label="סטטוס לכל הנבחרים" value="" onChange={(e) => e.target.value && bulkSet({ status: e.target.value as GuestStatus }, 'הסטטוס עודכן')}>
-              <option value="">שינוי סטטוס…</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())}>ביטול הבחירה</button>
-            <button type="button" className="btn btn-danger btn-sm" data-testid="bulk-delete" disabled={busy} onClick={() => setDelMany(true)}>מחיקת הנבחרים ({picked.size})</button>
-          </div>}
-          <datalist id="groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
-        </div>
-      )}
-
-      {!guests.length ? (
-        <Empty title="הרשימה ריקה">הוסיפו משפחות כדי לשלוח לכל אחת קישור אישי עם מספר המקומות שהוקצה לה. אורחים שיאשרו דרך הקישור הכללי יתווספו לכאן לבד.</Empty>
-      ) : !rows.length ? <Empty title="אין תוצאות לסינון הזה">נסו לשנות את החיפוש או לנקות את המסננים.</Empty> : (
-        <>
-        <ul className="grid gap-2 lg:hidden" data-testid="guests-cards">
-          {rows.map((g) => (
+  /** One family as a full card. In the compact views it opens from its row and carries a button to fold back. */
+  const card = (g: Guest, fold = false) => (
             <li key={g.id} className={`card gcard gcard--${g.status} ${picked.has(g.id) ? 'is-picked' : ''}`}>
+              {fold && <button type="button" className="gcard__fold" onClick={() => flip(g.id)}>סגירה ▲</button>}
               <div className="gcard__head">
                 <label className="gcard__pick"><input type="checkbox" className="!h-5 !w-5" aria-label={`בחירת ${g.family_name}`} checked={picked.has(g.id)} onChange={() => toggle(g.id)} /></label>
                 <span className="gcard__av" aria-hidden="true">{(g.family_name.replace(/^משפחת\s+/, '').trim()[0] ?? '?')}</span>
@@ -312,7 +247,103 @@ export default function GuestsPage() {
                 </>}
               </div>
             </li>
-          ))}
+  );
+  /** One family as a single row: the colour of its answer, its name, how many are coming. A tap opens the full card. */
+  const SHORT: Record<GuestStatus, string> = { attending: 'מגיעים', maybe: 'לא בטוחים', declined: 'לא מגיעים', pending: 'טרם השיבו' };
+  const line = (g: Guest) => open.has(g.id) ? card(g, true) : (
+    <li key={g.id} className={`card grow grow--${g.status} ${picked.has(g.id) ? 'is-picked' : ''}`}>
+      <label className="grow__pick"><input type="checkbox" className="!h-5 !w-5" aria-label={`בחירת ${g.family_name}`} checked={picked.has(g.id)} onChange={() => toggle(g.id)} /></label>
+      <button type="button" className="grow__main" aria-expanded={false} aria-label={`${g.family_name}: פתיחת הפרטים`} onClick={() => flip(g.id)}>
+        <span className="grow__name">{g.is_vip && <span className="gcard__vip">VIP</span>}{g.family_name}</span>
+        <span className="grow__sub">{g.phone ? <span dir="ltr">{g.phone}</span> : 'אין טלפון'}{g.group_name ? ` · ${g.group_name}` : ''}</span>
+      </button>
+      {(g.status === 'attending' || g.status === 'maybe') && total(g) > 0 && <span className="grow__n" aria-label={`${total(g)} משתתפים`}><b>{total(g)}</b></span>}
+      {mode !== 'groups' && <span className="grow__st">{SHORT[g.status]}</span>}
+    </li>
+  );
+  const GROUP_ORDER: GuestStatus[] = ['attending', 'maybe', 'pending', 'declined'];
+  return (
+    <>
+      <PageHead title="מוזמנים" sub={`${guests.length} משפחות ברשימה`}>
+        {canEdit && <button className="btn" onClick={() => openEdit()}>הוספת משפחה</button>}
+      </PageHead>
+
+      <div className="kpis mb-3" data-testid="guest-kpis">
+        {kpis.map((k) => (
+          <button key={k.key} type="button" className={`kpi ${k.on ? 'is-on' : ''} ${k.tone ?? ''}`} aria-pressed={k.on} onClick={k.go}>
+            <b>{k.value}</b><span>{k.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="tabs mb-3" role="tablist">
+        <button role="tab" aria-selected={view === 'list'} onClick={() => setView('list')}>כל המוזמנים</button>
+        <button role="tab" aria-selected={view === 'dups'} data-testid="tab-dups" onClick={() => setView('dups')}>איתור כפילויות{dups.groups.length ? ` (${dups.groups.length})` : ''}</button>
+      </div>
+      {view === 'dups' && <DuplicatesPanel eventId={event.id} guests={guests} tables={tables} groups={dups.groups} merges={dups.merges} canEdit={canEdit}
+        onChanged={async () => { await Promise.all([reload(), dups.refresh()]); }} onEdit={(g) => openEdit(g)} />}
+      {view === 'list' && <>
+      <div className="card mb-3 grid grid-cols-2 gap-2 p-3 lg:grid-cols-[1.4fr_repeat(3,1fr)_auto] [&>input]:col-span-2 lg:[&>input]:col-span-1">
+        <input className="field" type="search" placeholder="חיפוש לפי שם, טלפון או קבוצה" aria-label="חיפוש" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="field" aria-label="סינון לפי סטטוס" value={fStatus} onChange={(e) => setFStatus(e.target.value as GuestStatus | '')}>
+          <option value="">כל הסטטוסים</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+        </select>
+        <select className="field" aria-label="סינון לפי קבוצה" value={fGroup} onChange={(e) => setFGroup(e.target.value)}>
+          <option value="">כל הקבוצות</option>{groups.map((g) => <option key={g}>{g}</option>)}
+        </select>
+        <select className="field" aria-label="סינון לפי שולחן" value={fTable} onChange={(e) => setFTable(e.target.value)}>
+          <option value="">כל השולחנות</option><option value="none">ללא שולחן</option>{tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <select className="field" aria-label="סינון לפי מקור" data-testid="f-source" value={fSource} onChange={(e) => setFSource(e.target.value as '' | 'public' | 'admin')}>
+          <option value="">כל המקורות</option><option value="public">נרשמו דרך ההזמנה ({guests.filter((g) => g.source === 'public').length})</option><option value="admin">הוספנו בעצמנו ({guests.filter((g) => g.source !== 'public').length})</option>
+        </select>
+        <label className="flex items-center gap-2 px-2 text-sm font-semibold"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} />VIP בלבד</label>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <div className="gmodes lg:hidden" role="group" aria-label="אופן התצוגה" data-testid="guest-modes">
+          {([['cards', 'כרטיסים'], ['list', 'רשימה'], ['groups', 'לפי תשובה']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{label}</button>)}
+        </div>
+        <span className="text-muted">מוצגות {rows.length} מתוך {guests.length}</span>
+        {(q || fStatus || fGroup || fTable || vipOnly || fSource || quick) && <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>ניקוי הסינון</button>}
+        <select className="field !w-auto !min-h-10 !py-1 lg:hidden" aria-label="מיון" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 }); }}>
+          <option value="family_name:1">לפי שם</option><option value="created_at:-1">נרשמו אחרונים</option><option value="created_at:1">נרשמו ראשונים</option><option value="status:1">לפי סטטוס</option><option value="total:-1">לפי מספר משתתפים</option>
+        </select>
+        <span className="ms-auto flex flex-wrap gap-2">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!rows.length} onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((g) => g.id)))}>{picked.size && picked.size === rows.length ? 'ביטול הבחירה' : 'בחירת כל המוצגים'}</button>
+        </span>
+      </div>
+      {picked.size > 0 && (
+        <div className="bulk mb-3" data-testid="bulk">
+          <b>{picked.size} נבחרו</b>
+          <span className="text-sm text-muted">{chosen.filter((g) => g.phone).length} עם טלפון · {chosen.filter((g) => g.status === 'attending').reduce((n, g) => n + total(g), 0)} מגיעים</span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-sm" onClick={() => exportChosen('xlsx')}>אקסל</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportChosen('csv')}>CSV</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportChosen('vcf')} title="קובץ אנשי קשר לייבוא לטלפון, כדי ליצור רשימת תפוצה ב-WhatsApp">אנשי קשר לטלפון (vCard)</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={copyPhones}>העתקת מספרים</button>
+          </div>
+          {canEdit && <div className="flex flex-wrap items-center gap-2">
+            <input className="field !w-40 !min-h-9 !py-1" list="groups" placeholder="קבוצה" aria-label="קבוצה לכל הנבחרים" value={bulk.group} onChange={(e) => setBulk({ ...bulk, group: e.target.value })} />
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!bulk.group.trim() || busy} onClick={() => bulkSet({ group_name: bulk.group.trim() }, `הקבוצה עודכנה ל-${picked.size} משפחות`)}>שיוך לקבוצה</button>
+            <select className="field !w-auto !min-h-9 !py-1" aria-label="סטטוס לכל הנבחרים" value="" onChange={(e) => e.target.value && bulkSet({ status: e.target.value as GuestStatus }, 'הסטטוס עודכן')}>
+              <option value="">שינוי סטטוס…</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())}>ביטול הבחירה</button>
+            <button type="button" className="btn btn-danger btn-sm" data-testid="bulk-delete" disabled={busy} onClick={() => setDelMany(true)}>מחיקת הנבחרים ({picked.size})</button>
+          </div>}
+          <datalist id="groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+        </div>
+      )}
+
+      {!guests.length ? (
+        <Empty title="הרשימה ריקה">הוסיפו משפחות כדי לשלוח לכל אחת קישור אישי עם מספר המקומות שהוקצה לה. אורחים שיאשרו דרך הקישור הכללי יתווספו לכאן לבד.</Empty>
+      ) : !rows.length ? <Empty title="אין תוצאות לסינון הזה">נסו לשנות את החיפוש או לנקות את המסננים.</Empty> : (
+        <>
+        <ul className={`grid lg:hidden ${mode === 'cards' ? 'gap-2' : 'gap-1.5'}`} data-testid="guests-cards" data-mode={mode}>
+          {mode === 'cards' && rows.map((g) => card(g))}
+          {mode === 'list' && rows.map(line)}
+          {mode === 'groups' && GROUP_ORDER.map((st) => { const part = rows.filter((g) => g.status === st); if (!part.length) return null; const ppl = part.reduce((n, g) => n + (st === 'attending' || st === 'maybe' ? total(g) : 0), 0); return [
+            <li key={`h-${st}`} className={`ghead ghead--${st}`} data-testid={`group-${st}`}><b>{STATUS_LABEL[st]}</b><span>{part.length === 1 ? 'משפחה אחת' : `${part.length} משפחות`}{ppl ? ` · ${ppl} אנשים` : ''}</span></li>,
+            ...part.map(line),
+          ]; })}
         </ul>
         <div className="card hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[1120px] text-sm" data-testid="guests-table">
