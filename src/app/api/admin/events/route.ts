@@ -30,6 +30,7 @@ const body = z.object({
   address: z.string().trim().max(200).nullable().optional(),
   intro_text: z.string().trim().max(1500).nullable().optional(),
   hosts: z.string().trim().max(120).nullable().optional(),
+  headline: z.string().trim().max(160).nullable().optional(),
   waze_url: z.string().trim().max(400).nullable().optional(),
   gmaps_url: z.string().trim().max(400).nullable().optional(),
   design: z.record(z.unknown()).optional(),           // palette and colours chosen in the wizard
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
   const row = {
     name: v.name, slug: v.slug, created_by: user.id, published: false, design,
     event_date: v.event_date ?? null, reception_time: v.reception_time ?? null, hebrew_date: v.hebrew_date ?? null, weekday_label: v.weekday_label ?? null,
-    venue_name: v.venue_name ?? null, address: v.address ?? null, intro_text: v.intro_text ?? null, hosts: v.hosts ?? null,
+    venue_name: v.venue_name ?? null, address: v.address ?? null, intro_text: v.intro_text ?? null, hosts: v.hosts ?? null, headline: v.headline || null,
     waze_url: v.waze_url || null, gmaps_url: v.gmaps_url || null,
     ...(src && copy.design ? { headline: src.headline, closing_text: src.closing_text, hero_url: src.hero_url, hero_pos: src.hero_pos, video_url: src.video_url } : {}),
     ...(src && copy.rsvp ? { rsvp_settings: src.rsvp_settings } : {}),

@@ -1,4 +1,5 @@
 'use client';
+import { onMedia } from '@/lib/compat';
 import { PREFS, joinPrefs, splitPrefs } from '@/lib/prefs';
 import { Icon } from '@/components/admin/icons';
 import { useEffect, useMemo, useState } from 'react';
@@ -38,10 +39,19 @@ export default function GuestsPage() {
   const [fTable, setFTable] = useState('');
   const [vipOnly, setVipOnly] = useState(false);
   // how the list is drawn on a phone: full cards, one row per family, or rows gathered by answer. The choice is kept on this device.
-  const [mode, setModeRaw] = useState<'cards' | 'list' | 'groups'>('cards');
+  type Mode = 'table' | 'cards' | 'list' | 'groups';
+  const [mode, setModeRaw] = useState<Mode>('cards');
+  // a computer gets the table as well; each kind of screen remembers its own choice
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const mq = window.matchMedia('(min-width: 1024px)'); const on = () => setWide(mq.matches); on(); return onMedia(mq, on); }, []);
   const [open, setOpen] = useState<Set<string>>(new Set());
-  useEffect(() => { try { const m = localStorage.getItem('guests:mode'); if (m === 'list' || m === 'groups' || m === 'cards') setModeRaw(m); } catch { /* storage unavailable */ } }, []);
-  const setMode = (m: 'cards' | 'list' | 'groups') => { setModeRaw(m); setOpen(new Set()); try { localStorage.setItem('guests:mode', m); } catch { /* ignore */ } };
+  const modeKey = wide ? 'guests:mode:wide' : 'guests:mode';
+  useEffect(() => {
+    let m: string | null = null; try { m = localStorage.getItem(modeKey); } catch { /* storage unavailable */ }
+    const ok = (x: string | null): x is Mode => x === 'cards' || x === 'list' || x === 'groups' || (x === 'table' && wide);
+    setModeRaw(ok(m) ? m : wide ? 'table' : 'cards'); setOpen(new Set());
+  }, [modeKey, wide]);
+  const setMode = (m: Mode) => { setModeRaw(m); setOpen(new Set()); try { localStorage.setItem(modeKey, m); } catch { /* ignore */ } };
   const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // who put the family on the list: the family itself through the invitation, or the hosts by hand
   const [fSource, setFSource] = useState<'' | 'public' | 'admin'>('');
@@ -263,6 +273,12 @@ export default function GuestsPage() {
     </li>
   );
   const GROUP_ORDER: GuestStatus[] = ['attending', 'maybe', 'pending', 'declined'];
+  const VIEWS: { key: Mode; label: string; hint: string; icon: React.ReactNode }[] = [
+    { key: 'table', label: 'טבלה', hint: 'כל הפרטים בעמודות, עם מיון בכל עמודה', icon: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16" /></> },
+    { key: 'cards', label: 'כרטיסים', hint: 'כרטיס מלא לכל משפחה, עם כל הפעולות', icon: <><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></> },
+    { key: 'list', label: 'רשימה', hint: 'שורה אחת לכל משפחה; נגיעה פותחת את הכרטיס', icon: <><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></> },
+    { key: 'groups', label: 'לפי תשובה', hint: 'מקובץ לפי מגיעים, לא בטוחים, טרם השיבו ולא מגיעים', icon: <><path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" /></> },
+  ];
   return (
     <>
       <PageHead title="מוזמנים" sub={`${guests.length} משפחות ברשימה`}>
@@ -300,14 +316,19 @@ export default function GuestsPage() {
         <label className="flex items-center gap-2 px-2 text-sm font-semibold"><input type="checkbox" checked={vipOnly} onChange={(e) => setVipOnly(e.target.checked)} />VIP בלבד</label>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <div className="gmodes lg:hidden" role="group" aria-label="אופן התצוגה" data-testid="guest-modes">
-          {([['cards', 'כרטיסים'], ['list', 'רשימה'], ['groups', 'לפי תשובה']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{label}</button>)}
+        <div className="gmodes" role="group" aria-label="אופן התצוגה" data-testid="guest-modes">
+          {(wide ? VIEWS : VIEWS.filter((v) => v.key !== 'table')).map((v) => (
+            <button key={v.key} type="button" aria-pressed={mode === v.key} data-mode={v.key} onClick={() => setMode(v.key)} title={v.hint}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{v.icon}</svg>
+              <span>{v.label}</span>
+            </button>
+          ))}
         </div>
         <span className="text-muted">מוצגות {rows.length} מתוך {guests.length}</span>
         {(q || fStatus || fGroup || fTable || vipOnly || fSource || quick) && <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>ניקוי הסינון</button>}
-        <select className="field !w-auto !min-h-10 !py-1 lg:hidden" aria-label="מיון" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 }); }}>
+        {mode !== 'table' && <select className="field !w-auto !min-h-10 !py-1 " aria-label="מיון" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 }); }}>
           <option value="family_name:1">לפי שם</option><option value="created_at:-1">נרשמו אחרונים</option><option value="created_at:1">נרשמו ראשונים</option><option value="status:1">לפי סטטוס</option><option value="total:-1">לפי מספר משתתפים</option>
-        </select>
+        </select>}
         <span className="ms-auto flex flex-wrap gap-2">
           <button type="button" className="btn btn-ghost btn-sm" disabled={!rows.length} onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((g) => g.id)))}>{picked.size && picked.size === rows.length ? 'ביטול הבחירה' : 'בחירת כל המוצגים'}</button>
         </span>
@@ -338,15 +359,15 @@ export default function GuestsPage() {
         <Empty title="הרשימה ריקה">הוסיפו משפחות כדי לשלוח לכל אחת קישור אישי עם מספר המקומות שהוקצה לה. אורחים שיאשרו דרך הקישור הכללי יתווספו לכאן לבד.</Empty>
       ) : !rows.length ? <Empty title="אין תוצאות לסינון הזה">נסו לשנות את החיפוש או לנקות את המסננים.</Empty> : (
         <>
-        <ul className={`grid lg:hidden ${mode === 'cards' ? 'gap-2' : 'gap-1.5'}`} data-testid="guests-cards" data-mode={mode}>
+        {!(wide && mode === 'table') && <ul className={`gview gview--${mode}`} data-testid="guests-cards" data-mode={mode}>
           {mode === 'cards' && rows.map((g) => card(g))}
           {mode === 'list' && rows.map(line)}
           {mode === 'groups' && GROUP_ORDER.map((st) => { const part = rows.filter((g) => g.status === st); if (!part.length) return null; const ppl = part.reduce((n, g) => n + (st === 'attending' || st === 'maybe' ? total(g) : 0), 0); return [
             <li key={`h-${st}`} className={`ghead ghead--${st}`} data-testid={`group-${st}`}><b>{STATUS_LABEL[st]}</b><span>{part.length === 1 ? 'משפחה אחת' : `${part.length} משפחות`}{ppl ? ` · ${ppl} אנשים` : ''}</span></li>,
             ...part.map(line),
           ]; })}
-        </ul>
-        <div className="card hidden overflow-x-auto lg:block">
+        </ul>}
+        {wide && mode === 'table' && <div className="card overflow-x-auto" data-testid="guests-table-wrap">
           <table className="w-full min-w-[1120px] text-sm" data-testid="guests-table">
             <thead className="border-b border-line bg-paper/60 text-muted">
               <tr>
@@ -403,7 +424,7 @@ export default function GuestsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         </>
       )}
       </>}
