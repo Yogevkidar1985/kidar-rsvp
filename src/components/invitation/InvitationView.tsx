@@ -415,7 +415,8 @@ export default function InvitationView({ data, token = null, preview = false, ce
   /** One line of text that can carry a size of its own (the editor's "גודל לכל שורה"). */
   const lineSize = (k: string) => { const n = d.lines[k]; return n && n !== 1 ? `${n}em` : undefined; };
   const L = (k: string, text: React.ReactNode) => <span key={k} data-line={k} style={{ display: 'block', fontSize: lineSize(k) }}>{text}</span>;
-  const LL = (k: string, text: string) => text.split('\n').map((row, i) => L(`${k}.${i}`, row || '\u00a0'));
+  // a blank line between paragraphs is a short pause, not a whole empty line
+  const LL = (k: string, text: string) => text.split('\n').map((row, i) => (row.trim() ? L(`${k}.${i}`, row) : <span key={`${k}.${i}`} className="inv-para" aria-hidden="true" />));
   const times = [
     data.reception_time && { t: data.reception_time, l: 'קבלת פנים' },
     data.ceremony_time && { t: data.ceremony_time, l: 'טקס' },

@@ -218,7 +218,7 @@ try {
     check('answer: the phone field says it is optional', (await p.locator('.sheet label', { hasText: 'טלפון נייד' }).innerText()).includes('לא חובה'));
     await p.locator('.sheet button[type=submit]').tap(); await p.locator('[data-testid=rsvp-success]').waitFor({ timeout: 10000 });
     let rows = await mock.sql(`select id, phone, status, adults, link_code, preferences from guests where event_id = $1 and family_name = 'משפחת בלי טלפון'`, [id]);
-    check('answer: tapped and typed preferences are saved together, kashrut first', rows[0]?.preferences === 'כשרות (מחפוד), כיסא תינוק, ללא גלוטן', rows[0]?.preferences);
+    check('answer: tapped and typed preferences are saved together, kashrut first', rows[0]?.preferences === 'כשרות (מחפוד) ×2, כיסא תינוק ×1, ללא גלוטן', rows[0]?.preferences);
     check('answer: saved without a phone number', rows.length === 1 && rows[0].phone === null && rows[0].status === 'attending', JSON.stringify(rows));
     check('answer: the phone remembers the family\'s own code', (await p.evaluate(() => Object.entries(localStorage).find(([k]) => k.endsWith(':own'))?.[1])) === rows[0].link_code);
     await p.reload({ waitUntil: 'networkidle' }); await p.locator('[data-testid=rsvp-open]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(400); await p.locator('[data-testid=rsvp-open]').tap();

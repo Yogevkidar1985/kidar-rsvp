@@ -64,8 +64,13 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
   // preferences: the common ones are one tap each, anything else is typed. Both end up in the one text the owners read.
   const [picked, setPicked] = useState<string[]>(() => splitPrefs(guest?.preferences ?? '').picked);
   const [other, setOther] = useState(() => splitPrefs(guest?.preferences ?? '').other);
-  const preferences = joinPrefs(picked, other);
+  // how many in the family each choice is for: four coming, one of them vegetarian
+  const [counts, setCounts] = useState<Record<string, number>>(() => splitPrefs(guest?.preferences ?? '').counts);
+  const people = Math.max(1, adults + children + babies);
+  const countOf = (p: string) => Math.min(people, Math.max(1, counts[p] ?? (p === 'כשרות (מחפוד)' ? people : p === 'כיסא תינוק' ? Math.max(1, babies) : 1)));
+  const preferences = joinPrefs(picked, other, Object.fromEntries(picked.map((p) => [p, countOf(p)])));
   const togglePref = (p: string) => setPicked((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]));
+  const stepPref = (p: string, by: number) => setCounts((c) => ({ ...c, [p]: Math.min(people, Math.max(1, countOf(p) + by)) }));
   const [notes, setNotes] = useState(guest?.notes ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -231,13 +236,23 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
                 <span className="sheet-label" id="rsvp-prefs-l">העדפות מיוחדות <span style={{ fontWeight: 400, opacity: .8 }}>(לא חובה)</span></span>
                 <div className={`sheet-dd${prefOpen ? ' is-open' : ''}`}>
                   <button type="button" className="sheet-field sheet-dd__btn" aria-expanded={prefOpen} aria-labelledby="rsvp-prefs-l" data-testid="rsvp-prefs-open" onClick={() => setPrefOpen((o) => !o)}>
-                    <span className={picked.length ? '' : 'sheet-dd__ph'}>{picked.length ? picked.join(', ') : 'בחירה מהרשימה'}</span>
+                    <span className={picked.length ? '' : 'sheet-dd__ph'}>{picked.length ? picked.map((p) => (people > 1 ? `${p} ×${countOf(p)}` : p)).join(', ') : 'בחירה מהרשימה'}</span>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   {prefOpen && (
                     <div className="sheet-dd__list" role="group" aria-labelledby="rsvp-prefs-l">
+                      {people > 1 && <p className="sheet-dd__tip">מסמנים, ואז בוחרים לכמה מתוך {people} המשתתפים</p>}
                       {PREFS.map((p) => (
-                        <label key={p} className="sheet-dd__opt"><input type="checkbox" checked={picked.includes(p)} onChange={() => togglePref(p)} /><span>{p}</span></label>
+                        <div key={p} className={`sheet-dd__opt${picked.includes(p) ? ' is-on' : ''}`} data-pref={p}>
+                          <label><input type="checkbox" checked={picked.includes(p)} onChange={() => togglePref(p)} /><span>{p}</span></label>
+                          {picked.includes(p) && people > 1 && (
+                            <span className="sheet-dd__qty" role="group" aria-label={`כמה מנות ${p}`}>
+                              <button type="button" aria-label={`פחות ${p}`} disabled={countOf(p) <= 1} onClick={() => stepPref(p, -1)}>−</button>
+                              <output aria-live="polite">{countOf(p)}</output>
+                              <button type="button" aria-label={`עוד ${p}`} disabled={countOf(p) >= people} onClick={() => stepPref(p, 1)}>+</button>
+                            </span>
+                          )}
+                        </div>
                       ))}
                       <input className="sheet-field" name="preferences" aria-label="העדפה אחרת" autoComplete="off" enterKeyHint="done" maxLength={300} placeholder="משהו אחר? כתבו כאן" value={other} onChange={(e) => setOther(e.target.value)} onKeyDown={enter()} />
                       <button type="button" className="sheet-dd__done" onClick={() => setPrefOpen(false)}>סיום</button>

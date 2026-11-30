@@ -454,14 +454,18 @@ export default function GuestsPage() {
             <div className="prefdd" data-testid="prefs-field">
               <span className="label">העדפות מיוחדות</span>
               <details>
-                <summary data-testid="prefs-open"><span>{splitPrefs(edit.draft.preferences).picked.join(', ') || (splitPrefs(edit.draft.preferences).other ? 'אחר' : 'בחירה מהרשימה')}</span></summary>
+                <summary data-testid="prefs-open"><span>{(() => { const c = splitPrefs(edit.draft.preferences); return c.picked.map((p) => (c.counts[p] ? `${p} ×${c.counts[p]}` : p)).join(', '); })() || (splitPrefs(edit.draft.preferences).other ? 'אחר' : 'בחירה מהרשימה')}</span></summary>
                 <div className="prefdd__list">
-                  {PREFS.map((x) => { const cur = splitPrefs(edit.draft.preferences); const on = cur.picked.includes(x); return (
-                    <label key={x}><input type="checkbox" checked={on} onChange={() => set('preferences', joinPrefs(on ? cur.picked.filter((k) => k !== x) : [...cur.picked, x], cur.other))} />{x}</label>
+                  {PREFS.map((x) => { const cur = splitPrefs(edit.draft.preferences); const on = cur.picked.includes(x); const party = Math.max(1, Number(edit.draft.adults) + Number(edit.draft.children) + Number(edit.draft.babies)); return (
+                    <div key={x} className="prefdd__row">
+                      <label><input type="checkbox" checked={on} onChange={() => set('preferences', joinPrefs(on ? cur.picked.filter((k) => k !== x) : [...cur.picked, x], cur.other, cur.counts))} />{x}</label>
+                      {on && <input className="field prefdd__n" type="number" inputMode="numeric" min={1} max={party} aria-label={`כמה מנות ${x}`} placeholder="כולם" value={cur.counts[x] ?? ''}
+                        onChange={(e) => { const n = Math.max(0, Math.min(party, Math.round(Number(e.target.value) || 0))); const counts = { ...cur.counts }; if (n) counts[x] = n; else delete counts[x]; set('preferences', joinPrefs(cur.picked, cur.other, counts)); }} />}
+                    </div>
                   ); })}
                 </div>
               </details>
-              <input className="field" maxLength={300} placeholder="העדפה אחרת (לא חובה)" aria-label="העדפה אחרת" data-testid="prefs-other" key={edit.id ?? 'new'} defaultValue={splitPrefs(edit.draft.preferences).other} onChange={(e) => set('preferences', joinPrefs(splitPrefs(edit.draft.preferences).picked, e.target.value))} />
+              <input className="field" maxLength={300} placeholder="העדפה אחרת (לא חובה)" aria-label="העדפה אחרת" data-testid="prefs-other" key={edit.id ?? 'new'} defaultValue={splitPrefs(edit.draft.preferences).other} onChange={(e) => { const c = splitPrefs(edit.draft.preferences); set('preferences', joinPrefs(c.picked, e.target.value, c.counts)); }} />
             </div>
             <Field label="הערה מהאורח"><input className="field" maxLength={500} value={edit.draft.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
             <div className="sm:col-span-2"><Field label="הערות פנימיות (האורח לא רואה)"><textarea className="field" rows={2} maxLength={500} value={edit.draft.admin_notes} onChange={(e) => set('admin_notes', e.target.value)} /></Field></div>

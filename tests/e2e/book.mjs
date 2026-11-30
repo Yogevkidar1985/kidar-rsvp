@@ -67,6 +67,17 @@ try {
   ok(await p.locator('[data-testid=rsvp-prefs]').count() === 0, 'a book launch does not ask about preferences');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await ctx.close();
+  // a wide screen: the portrait on one side, the invitation beside it, nothing wider than the window
+  for (const [w, h] of [[1440, 900], [1280, 720]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, locale: 'he-IL' }); const q = await c.newPage();
+    await q.goto(`${APP}/${ev.slug}`, { waitUntil: 'networkidle' }); await sleep(1800);
+    const lay = await q.evaluate(() => { const hero = document.querySelector('.inv-hero').getBoundingClientRect(), body = document.querySelector('.inv-body').getBoundingClientRect(); return { heroW: hero.width, heroH: hero.height, bodyL: body.left, bodyW: body.width, wide: document.documentElement.scrollWidth - innerWidth }; });
+    ok(lay.wide <= 1 && lay.heroH >= h - 2 && lay.heroW > w * 0.4 && lay.bodyW > 500, `${w}x${h}: two columns, the portrait the full height (${JSON.stringify(lay)})`);
+    await q.screenshot({ path: path.join(out, `book-desk-${w}.png`) });
+    await q.evaluate(() => scrollTo(0, 1400)); await sleep(1500); await q.screenshot({ path: path.join(out, `book-desk-${w}-b.png`) });
+    await q.evaluate(() => scrollTo(0, 3400)); await sleep(1500); await q.screenshot({ path: path.join(out, `book-desk-${w}-c.png`) });
+    await c.close();
+  }
   // the wizard, signed in
   for (const [name, opt] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', devices['iPhone 13']]]) {
     const c = await browser.newContext({ ...opt, locale: 'he-IL' }); const q = await c.newPage();

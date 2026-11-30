@@ -21,7 +21,7 @@ const app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start',
 for (let i = 0; i < 60; i++) { try { await fetch(APP + '/admin/login'); break; } catch { await sleep(500); } }
 const browser = await chromium.launch();
 try {
-  const answer = async (name, label, seen, { phone = '', adults = 0, pref = '' } = {}) => {
+  const answer = async (name, label, seen, { phone = '', adults = 0, pref = '', prefN = 1 } = {}) => {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'he-IL' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(APP + '/kidar-brit', { waitUntil: 'networkidle' });
     if (process.env.DBG) console.log((await p.locator('body').innerText()).slice(-500), await p.locator('.inv-pick').count());
@@ -30,7 +30,7 @@ try {
     check(`${label}: the sheet opens on that answer`, (await p.locator('[data-testid=rsvp-status] button[aria-pressed=true]').innerText()) === label);
     await p.fill('input[name=name]', name); if (phone) await p.fill('input[name=phone]', phone);
     for (let i = 2; i < adults; i++) await p.locator('[data-testid=rsvp-count] button[aria-label^="עוד"]').first().click();
-    if (pref) { await p.click('[data-testid=rsvp-prefs-open]'); await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: pref }).first().click(); }
+    if (pref) { await p.click('[data-testid=rsvp-prefs-open]'); await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: pref }).first().click(); for (let i = 1; i < prefN; i++) await p.click(`button[aria-label="עוד ${pref}"]`); }
     const sheetFits = await p.evaluate(() => { const s = document.querySelector('.sheet'); return s.scrollWidth <= s.clientWidth + 1; });
     await p.click('[data-testid=rsvp-send]'); await p.waitForSelector('[data-testid=rsvp-success]', { timeout: 8000 }); await sleep(900);
     await p.screenshot({ path: path.join(out, `rsvp-${results.length}.png`) });
@@ -52,7 +52,7 @@ try {
     check('the arrow on the photo scrolls to the answer buttons', !!has && at[0] < at[1] * 0.4 && at[2], JSON.stringify(at));
     await ctx.close();
   }
-  await answer('משפחת מגיעים', 'מגיעים', 'אישרתם הגעה · 3 משתתפים', { phone: '050-1112233', adults: 3, pref: 'צמחוני' });
+  await answer('משפחת מגיעים', 'מגיעים', 'אישרתם הגעה · 3 משתתפים', { phone: '050-1112233', adults: 3, pref: 'צמחוני', prefN: 2 });
   await answer('משפחת אולי', 'עדיין לא בטוחים', 'עדיין לא בטוחים', { phone: '0502223344', adults: 2 });
   await answer('משפחת לא', 'לא מגיעים', 'עדכנתם שלא תגיעו', {});
   const rows = await sql(`select family_name, status, adults, children, babies, phone, preferences, source, responded_at is not null r from guests order by created_at`);
@@ -97,7 +97,7 @@ try {
     await sql(`delete from rsvp_responses where guest_id in (select id from guests where family_name like '%בטלפון')`); await sql(`delete from guests where family_name like '%בטלפון'`);
     await ctx.close();
   }
-  check('"מגיעים" is saved with its people, phone and preference', rows[0]?.status === 'attending' && rows[0].adults === 3 && rows[0].preferences?.includes('צמחוני') && !!rows[0].phone && rows[0].source === 'public' && rows[0].r, JSON.stringify(rows[0]));
+  check('"מגיעים" is saved with its people, phone and preference (two of the three vegetarian)', rows[0]?.status === 'attending' && rows[0].adults === 3 && rows[0].preferences === 'צמחוני ×2' && !!rows[0].phone && rows[0].source === 'public' && rows[0].r, JSON.stringify(rows[0]));
   check('"אולי" is saved as its own status', rows[1]?.status === 'maybe' && rows[1].adults === 2, JSON.stringify(rows[1]));
   check('"לא מגיעים" is saved with nobody counted, and without a phone', rows[2]?.status === 'declined' && rows[2].adults + rows[2].children + rows[2].babies === 0 && !rows[2].phone, JSON.stringify(rows[2]));
   check('each answer is in the history', (await sql(`select count(*)::int n from rsvp_responses`))[0].n === 3);
@@ -108,7 +108,7 @@ try {
   const kpis = await p.locator('[data-testid=kpis]').innerText(); const flat = kpis.replace(/\s+/g, ' ');
   check('the dashboard counts one family of each answer and 3 people coming', /(^| )3 אנשים/.test(flat) && flat.includes('3 מבוגרים') && flat.includes('3 כיסאות') && flat.includes('עדיין לא בטוחים 1 משפחה') && flat.includes('לא מגיעים 1 משפחה') && flat.includes('100% השיבו'), flat);
   const rep = await p.locator('[data-testid=owner-report] pre').innerText();
-  check('the report for the event owner carries the same numbers', rep.includes('*מגיעים: 3 אנשים* (משפחה אחת)') && rep.includes('כיסאות נדרשים: 3') && rep.includes('עדיין לא בטוחים: משפחה אחת') && rep.includes('לא מגיעים: משפחה אחת') && rep.includes('טרם השיבו: 0 משפחות') && rep.includes('צמחוני: 1'), rep.replace(/\n/g, ' | '));
+  check('the report for the event owner carries the same numbers', rep.includes('*מגיעים: 3 אנשים* (משפחה אחת)') && rep.includes('כיסאות נדרשים: 3') && rep.includes('עדיין לא בטוחים: משפחה אחת') && rep.includes('לא מגיעים: משפחה אחת') && rep.includes('טרם השיבו: 0 משפחות') && rep.includes('צמחוני: 2'), rep.replace(/\n/g, ' | '));
   const seen = (await p.locator('[data-testid=owner-report] dl').innerText()).replace(/\s+/g, ' ');
   check('the report on screen shows the same figures as rows', seen.includes('מגיעים משפחה אחת 3 אנשים') && seen.includes('כיסאות נדרשים 3') && seen.includes('טרם השיבו 0 משפחות'), seen);
   check('the report opens WhatsApp with its text, for the owner to choose whom to send to', decodeURIComponent((await p.locator('[data-testid=report-wa]').getAttribute('href')) ?? '').includes('כיסאות נדרשים: 3'));

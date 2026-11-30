@@ -157,7 +157,7 @@ export function Book3D({ book, when, at, where, interactive = false }: { book: B
             {where && <small>{where}</small>}
           </div>
         </div>
-        {leaves.map((i) => <div key={i} className="bk__leaf" style={{ '--i': i } as React.CSSProperties}><i className="bk__leafa" /><i className="bk__leafb" /></div>)}
+        {leaves.map((i) => <div key={i} className="bk__leaf" style={{ '--i': i } as React.CSSProperties}><i className="bk__leafa"><PageText n={i * 2} /></i><i className="bk__leafb"><PageText n={i * 2 + 1} /></i></div>)}
         <div className="bk__cover">
           <div className="bk__face bk__front">
             {cover
@@ -183,6 +183,23 @@ export function Book3D({ book, when, at, where, interactive = false }: { book: B
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2c-2.2 0-3.6-.9-4.9-2.4L4.5 16.3a1.6 1.6 0 0 1 2.3-2.2L8 15.3" /></svg>
         גררו לסיבוב · הקישו לפתיחה</span>}
     </div>
+  );
+}
+
+/** A page set in Hebrew, to look like a printed book: a running head, a page number and justified paragraphs. Decorative only. */
+const PROSE = [ // the author's own words, from his letter: the pages show text, never invented facts
+  'אחרי מסע חיים שלם, מהאוהלים במעברה ושדות המוקשים ברמת הגולן, דרך צמרת העשייה הציבורית ועד ללב הסערה הישראלית של ימינו, הגיע הרגע המרגש שבו ספרי החדש רואה אור.',
+  'זהו ערב של היסטוריה, אקטואליה, אמונה ותקווה לעתיד המשותף של כולנו, ואשמח מאוד לראותכם איתי במעמד המיוחד הזה.',
+  'ממלכת ישראל ויהודה: קריאת השכמה מלב הסערה.',
+]
+function PageText({ n }: { n: number }) {
+  const a = PROSE[n % PROSE.length], b = PROSE[(n + 1) % PROSE.length];
+  return (
+    <span className="bk__text" aria-hidden="true">
+      <span className="bk__run">{n % 2 ? 'ממלכת ישראל ויהודה' : 'פרק ' + ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'][Math.floor(n / 2) % 6]}</span>
+      {[a, b, PROSE[(n + 2) % PROSE.length], a, b, a].map((t, i) => <span key={i} className="bk__p">{t}</span>)}
+      <span className="bk__num">{n + 7}</span>
+    </span>
   );
 }
 

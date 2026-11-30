@@ -104,7 +104,7 @@ export default function Overview() {
   useEffect(() => { setNow(new Date()); }, [stamp]);
   const days = now && start ? Math.ceil((new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000) : null;
   // only what the hosts can act on: blessings and greetings written in the field are left out of the count
-  const prefTally = useMemo(() => tallyPrefs(guests.filter((g) => g.status === 'attending' || g.status === 'maybe').map((g) => g.preferences)), [guests]);
+  const prefTally = useMemo(() => tallyPrefs(guests.filter((g) => g.status === 'attending' || g.status === 'maybe').map((g) => ({ text: g.preferences, party: (g.adults ?? 0) + (g.children ?? 0) + (g.babies ?? 0) }))), [guests]);
   const prefs = prefTally.list;
   const when = [start ? fmtWhen(start) : '', event.venue_name].filter(Boolean).join(' · ');
   const stampText = now ? now.toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -122,7 +122,7 @@ export default function Overview() {
     `עדיין לא בטוחים: ${one(s.maybeFamilies, 'משפחה אחת', 'משפחות')}${s.maybeFamilies ? ` (עד ${one(maybeSeats, 'אדם אחד', 'אנשים')})` : ''}`,
     `לא מגיעים: ${one(s.declinedFamilies, 'משפחה אחת', 'משפחות')}`,
     `טרם השיבו: ${one(s.pendingFamilies, 'משפחה אחת', 'משפחות')}${s.pendingFamilies ? ` (${s.pendingPeople} מוזמנים)` : ''}`,
-    ...(prefs.length ? ['', 'בקשות מיוחדות:', ...prefs.map(([k, n]) => `${k}: ${n}`)] : []),
+    ...(prefs.length ? ['', 'בקשות מיוחדות (מנות):', ...prefs.map(([k, n]) => `${k}: ${n}`)] : []),
   ].filter((l, i) => l || i === 4 || i === 8 || i > 11).join('\n').replace(/\n{3,}/g, '\n\n');
   const dups = useDuplicates(event.id, guests);
   const ready: { ok: boolean; label: string; fix: string; href?: string }[] = [
