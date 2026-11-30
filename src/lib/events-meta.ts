@@ -1,5 +1,5 @@
 /** What kind of event, and where it stands in its life. Kept in the event's own settings, so every event carries its own. */
-export const EVENT_TYPES = ['ברית', 'חתונה', 'יום הולדת', 'בר/בת מצווה', 'אירוסין', 'אירוע חברה', 'אירוע משפחתי', 'אחר'] as const;
+export const EVENT_TYPES = ['ברית', 'חתונה', 'יום הולדת', 'בר/בת מצווה', 'אירוסין', 'אירוע חברה', 'אירוע משפחתי', 'הוצאת ספר', 'אחר'] as const;
 
 export type Lifecycle = 'draft' | 'active' | 'completed' | 'archived' | 'deleted';
 export const LIFECYCLE_LABEL: Record<Lifecycle, string> = { draft: 'טיוטה', active: 'פעיל', completed: 'הסתיים', archived: 'בארכיון', deleted: 'בסל המחזור' };

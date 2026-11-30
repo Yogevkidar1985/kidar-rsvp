@@ -21,6 +21,9 @@ type P = { x: number; y: number; vx: number; vy: number; r: number; rot: number;
 const ORGANIC = new Set<ParticleKind>(['petals', 'feathers', 'hearts', 'stars']);
 /** What "a mix" is made of. */
 export const MIX: ParticleKind[] = ['confetti', 'ribbons', 'dots', 'stars', 'triangles', 'squares'];
+/** A book launch: loose pages, flakes of gold leaf and glints. */
+export const GILDED: ParticleKind[] = ['pages', 'leaf', 'leaf', 'sparkles', 'confetti'];
+const pickKind = (k: ParticleKind): ParticleKind => (k === 'mix' ? MIX[Math.floor(Math.random() * MIX.length)] : k === 'gilded' ? GILDED[Math.floor(Math.random() * GILDED.length)] : k);
 
 /** Draws one piece around the origin. `thick` scales the narrow side only. */
 export function shape(ctx: CanvasRenderingContext2D, kind: ParticleKind, r: number, thick = 1) {
@@ -44,6 +47,21 @@ export function shape(ctx: CanvasRenderingContext2D, kind: ParticleKind, r: numb
       break;
     }
 
+    case 'pages': {
+      // a loose page: a sheet with a soft curl, its fold drawn as a thin darker line
+      const w = r * 1.1, hh = r * 1.45;
+      ctx.moveTo(-w, -hh); ctx.lineTo(w * 0.8, -hh); ctx.quadraticCurveTo(w * 1.15, 0, w * 0.8, hh); ctx.lineTo(-w, hh); ctx.closePath();
+      ctx.fill();
+      ctx.save(); ctx.globalAlpha *= 0.35; ctx.fillStyle = '#0A1426';
+      for (let i = -2; i <= 2; i++) ctx.fillRect(-w * 0.65, i * hh * 0.3 - 0.4, w * 1.15, Math.max(0.6, r * 0.06));
+      ctx.restore();
+      return;
+    }
+    case 'leaf': {
+      // a torn flake of gold leaf: an uneven quadrilateral
+      ctx.moveTo(-r * 0.9, -r * 0.4); ctx.lineTo(r * 0.2, -r * 0.95 * Math.min(1.4, thick)); ctx.lineTo(r, r * 0.15); ctx.lineTo(-r * 0.15, r * 0.8 * Math.min(1.4, thick)); ctx.closePath();
+      break;
+    }
     case 'petals':
       ctx.moveTo(0, -r); ctx.bezierCurveTo(r * 0.9, -r * 0.6, r * 0.7, r * 0.8, 0, r); ctx.bezierCurveTo(-r * 0.7, r * 0.8, -r * 0.9, -r * 0.6, 0, -r);
       break;
@@ -90,7 +108,7 @@ export default function Particles({ kind, count, colors, mode, speed = 1, intens
     };
     size();
     const spawn = (first: boolean): P => {
-      const base = { k: kind === 'mix' ? MIX[Math.floor(Math.random() * MIX.length)] : kind, r: rand(5, 10) * (0.6 + intensity * 0.6) * scale, rot: rand(0, 6.28), vr: rand(-1.4, 1.4), sway: rand(10, 34), ph: rand(0, 6.28), c: colors[Math.floor(Math.random() * colors.length)] };
+      const base = { k: pickKind(kind), r: rand(5, 10) * (0.6 + intensity * 0.6) * scale, rot: rand(0, 6.28), vr: rand(-1.4, 1.4), sway: rand(10, 34), ph: rand(0, 6.28), c: colors[Math.floor(Math.random() * colors.length)] };
       if (mode === 'burst') {
         const a = rand(-Math.PI * 0.86, -Math.PI * 0.14), v = rand(520, 1150) * Math.min(1, h / 760 + 0.25) * (0.75 + 0.25 * speed);
         return { ...base, x: w / 2 + rand(-w * 0.18, w * 0.18), y: h + 10, vx: Math.cos(a) * v * 0.55, vy: Math.sin(a) * v, life: 1 };
@@ -128,7 +146,7 @@ export default function Particles({ kind, count, colors, mode, speed = 1, intens
         ctx!.save();
         ctx!.globalAlpha = Math.max(0, Math.min(1, fadeEdge)) * p.life * (0.35 + intensity * 0.6);
         ctx!.translate(p.x, p.y); ctx!.rotate(p.rot); ctx!.scale(ORGANIC.has(p.k) ? Math.min(1.5, 0.55 + 0.45 * thick) : 1, 0.55 + 0.45 * Math.cos(p.ph * 1.3));
-        ctx!.fillStyle = p.c;
+        ctx!.fillStyle = p.k === 'pages' ? '#FBF5E6' : p.c;
         shape(ctx!, p.k, p.r, thick);
         ctx!.restore();
       }

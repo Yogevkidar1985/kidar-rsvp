@@ -49,7 +49,7 @@ try {
   await p.fill('[data-testid=w-slug]', 'kidar-brit');
   await js(p.locator('[data-testid=w-next]')); await sleep(300); // a taken address is caught at the end; go on
   await p.screenshot({ path: path.join(out, 'wizard-design.png') });
-  check('3. step 2 shows a live preview of the invitation', (await p.locator('.wiz__frame .inv-first').count()) === 1 && (await p.locator('.wiz__frame').innerText()).includes('החתונה של נועה ואורי'));
+  check('3. step 2 shows a live preview of the invitation', (await p.locator('.wiz__stage .inv-first').count()) === 1 && (await p.locator('.wiz__stage').innerText()).includes('החתונה של נועה ואורי'));
   await js(p.locator('[data-testid=w-next]')); await sleep(300);
   await js(p.locator('[data-testid=w-import]')); await p.setInputFiles('[data-testid=w-file]', csv); await sleep(800);
   const chk = (await p.locator('[data-testid=w-check]').innerText()).replace(/\s+/g, ' ');

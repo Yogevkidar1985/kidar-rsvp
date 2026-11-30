@@ -14,6 +14,8 @@ export const PALETTES: Palette[] = [
   pal('powder', 'תכלת אבקתי', 'עדין, רגוע, מודרני', '#F7F9FA', '#EAF0F4', '#354653', '#778C9A', '#A8BFCE', '#D6E0E6'),
   pal('sage', 'מרווה וחול', 'טבעי, אורגני, מעודן', '#F7F7F1', '#EBEEE6', '#41493F', '#83907E', '#A6B19B', '#D9DED3'),
   pal('silver', 'לבן וכסף', 'נקי, מינימלי, עכשווי', '#FFFFFF', '#F5F5F3', '#363636', '#888888', '#B6B6B0', '#E5E5E2'),
+  // a gala night: deep navy, gold leaf and warm ivory text (book launches, galas, award evenings)
+  { id: 'midnight', name: 'כחול לילה וזהב', mood: 'ערב גאלה, יוקרתי ודרמטי', colors: { bg: '#081120', surface: '#0C1729', soft: '#111F36', ink: '#F4EBD6', muted: '#B9AD92', accent: '#D6B36A', line: '#2A3A57', button: '#D6B36A', buttonText: '#0A1426' }, fall: ['#F6DF9C', '#D6B36A', '#B48A3C', '#FFF4D2'] },
   pal('dusty', 'כחול מאובק ושמפניה', 'חגיגי, יוקרתי, ייחודי', '#F8F6F2', '#E9EEF1', '#394957', '#8397A4', '#C2A77E', '#D9DFE3'),
 ];
 
@@ -65,7 +67,17 @@ export const DEFAULT_DESIGN: Design = {
   sizes: { date: 1, countdown: 1, emblem: 1, logo: 1, arrow: 1, buttons: 1, gallery: 1 },
   lines: {},
   contrast: 0.25,
+  book: null,
 };
+
+/** True when the palette's background is dark, so the page lifts surfaces with light instead of white. */
+export function isDark(hex: string): boolean {
+  const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex.trim()); if (!m) return false;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
+}
+export const BOOK_TYPE = 'הוצאת ספר';
+export const isBookLaunch = (d: Pick<Design, 'eventType' | 'book'>) => !!d.book || d.eventType === BOOK_TYPE;
 
 /** Colours, text colours and falling-piece colours of a palette, as one design patch. */
 export function applyPalette(d: Design, p: Palette): Partial<Design> {

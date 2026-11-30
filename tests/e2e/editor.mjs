@@ -33,7 +33,7 @@ try {
     await p.getByRole('tab', { name: 'אנימציות' }).click(); await sleep(300);
     const tiles = await p.locator('[data-testid=kinds-fall] .kind-tile').count();
     const painted = await p.$$eval('[data-testid=kinds-fall] canvas', (cs) => cs.filter((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }).length);
-    check(`${tag}: eleven kinds, each drawn`, tiles === 11 && painted === 11, `${tiles} tiles, ${painted} painted`);
+    check(`${tag}: fourteen kinds (with pages and gold leaf), each drawn`, tiles === 14 && painted === 14, `${tiles} tiles, ${painted} painted`);
     const small = await p.$$eval('[data-testid=fall-controls] button, [data-testid=fall-controls] input[type=color]', (els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 22 || r.width < 22); }).length);
     check(`${tag}: nothing in the confetti controls is too small to tap`, small === 0, String(small));
     await p.locator('[data-testid=kinds-fall] .kind-tile', { hasText: 'סרטים' }).click();

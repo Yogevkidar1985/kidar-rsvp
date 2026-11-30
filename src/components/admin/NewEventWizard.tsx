@@ -1,12 +1,13 @@
 'use client';
-import { uid } from '@/lib/compat';
+import { uid, watchSize } from '@/lib/compat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { EVENT_TYPES, SLUG_RE, suggestSlug } from '@/lib/events-meta';
-import { PALETTES, applyPalette, resolveDesign } from '@/lib/defaults';
+import { BOOK_TYPE, PALETTES, applyPalette, resolveDesign } from '@/lib/defaults';
+import { TYPE_HUE, TypeIcon } from './TypeIcon';
 import { hebrewDate, weekdayLabel } from '@/lib/hebrew-date';
 import { IMPORT_FIELDS, checkRows, guessField, parseCsv, type ImportField } from '@/lib/guest-import';
 import type { Design, PublicInvitation } from '@/lib/types';
@@ -15,17 +16,39 @@ import { Field } from './ui';
 const InvitationView = dynamic(() => import('@/components/invitation/InvitationView'), { ssr: false });
 const STEPS = ['פרטי האירוע', 'עיצוב', 'מוזמנים', 'הגדרות', 'סיכום'];
 /** Each kind of event starts with words and colours that suit it; everything can be changed. */
-const PRESETS: Record<string, { icon: string; palette: string; headline: string; name: string; hosts: string }> = {
-  'ברית': { icon: '👶', palette: 'powder', headline: 'נולד לנו בן', name: 'מסיבת הברית של…', hosts: 'שמות ההורים' },
-  'חתונה': { icon: '💍', palette: 'champagne', headline: 'אנחנו מתחתנים!', name: 'החתונה של…', hosts: 'שמות בני הזוג' },
-  'יום הולדת': { icon: '🎂', palette: 'dusty', headline: 'בואו לחגוג איתנו', name: 'יום ההולדת של…', hosts: 'מי מזמין' },
-  'בר/בת מצווה': { icon: '✡️', palette: 'dusty', headline: 'שמחים להזמינכם', name: 'בר המצווה של…', hosts: 'שמות ההורים' },
-  'אירוסין': { icon: '💐', palette: 'champagne', headline: 'התארסנו!', name: 'מסיבת האירוסין של…', hosts: 'שמות בני הזוג' },
-  'אירוע חברה': { icon: '🏢', palette: 'silver', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'שם החברה' },
-  'אירוע משפחתי': { icon: '🏡', palette: 'sage', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'מי מזמין' },
-  'אחר': { icon: '✨', palette: 'champagne', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'מי מזמין' },
+const PRESETS: Record<string, { palette: string; headline: string; name: string; hosts: string }> = {
+  'ברית': { palette: 'powder', headline: 'נולד לנו בן', name: 'מסיבת הברית של…', hosts: 'שמות ההורים' },
+  'חתונה': { palette: 'champagne', headline: 'אנחנו מתחתנים!', name: 'החתונה של…', hosts: 'שמות בני הזוג' },
+  'יום הולדת': { palette: 'dusty', headline: 'בואו לחגוג איתנו', name: 'יום ההולדת של…', hosts: 'מי מזמין' },
+  'בר/בת מצווה': { palette: 'dusty', headline: 'שמחים להזמינכם', name: 'בר המצווה של…', hosts: 'שמות ההורים' },
+  'אירוסין': { palette: 'champagne', headline: 'התארסנו!', name: 'מסיבת האירוסין של…', hosts: 'שמות בני הזוג' },
+  'אירוע חברה': { palette: 'silver', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'שם החברה' },
+  'אירוע משפחתי': { palette: 'sage', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'מי מזמין' },
+  'הוצאת ספר': { palette: 'midnight', headline: 'הזמנה חגיגית להשקת הספר', name: 'השקת הספר…', hosts: 'שם הכותב/ת' },
+  'אחר': { palette: 'champagne', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'מי מזמין' },
 };
 const DRAFT = 'kidar:new-event-draft';
+/** Shows a page at the width it was made for (a phone's 390, a laptop's 1280), scaled down to the box it sits in. */
+function Scaled({ base, children }: { base: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(0);
+  useEffect(() => { const el = ref.current; if (!el) return; const fit = () => setK(el.clientWidth / base); fit(); return watchSize(el, fit); }, [base]);
+  return (
+    <div ref={ref} className="sc">
+      {k > 0 && <div className="sc__in" style={{ width: base, height: `${100 / k}%`, transform: `scale(${k})` }}>{children}</div>}
+    </div>
+  );
+}
+/** What a kind of event adds to the design beyond its colours: a book launch gets its gala, its book and its gold. */
+function typeExtras(type: string, base: Design, f: { bookTitle: string; bookSub: string; hosts: string }): Partial<Design> {
+  if (type !== BOOK_TYPE) return {};
+  return {
+    emblem: 'book', latin: 'SAVE THE DATE',
+    fall: { ...base.fall, kind: 'gilded', count: 24, speed: 0.55 }, celebrate: { ...base.celebrate, kind: 'gilded', count: 170 },
+    labels: { ...base.labels, rsvpTitle: 'נשמח לראותכם במעמד' },
+    book: { title: f.bookTitle.trim() || 'שם הספר', subtitle: f.bookSub.trim(), author: f.hosts.trim(), publisher: '', cover: null, journeyTitle: 'מסע של חיים שלמים', journey: [] },
+  };
+}
 type Copy = { design: boolean; rsvp: boolean; templates: boolean; tables: boolean; media: boolean };
 const COPY_LABEL: Record<keyof Copy, string> = { design: 'עיצוב ההזמנה, צבעים, טקסטים ותמונה ראשית', rsvp: 'הגדרות אישור ההגעה', templates: 'תבניות ה-WhatsApp', tables: 'מבנה השולחנות (בלי שיבוצים)', media: 'תמונות הגלריה והמקום' };
 
@@ -42,12 +65,15 @@ async function shrink(file: File, max = 2000): Promise<Blob> {
 export default function NewEventWizard({ sources, from }: { sources: { id: string; name: string; type: string }[]; from: string | null }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [f, setF] = useState({ name: '', type: '', customType: '', date: '', time: '', hebrew: '', venue: '', address: '', description: '', hosts: '', headline: '', waze: '', gmaps: '', slug: suggestSlug() });
+  const [f, setF] = useState({ name: '', type: '', customType: '', date: '', time: '', hebrew: '', venue: '', address: '', description: '', hosts: '', headline: '', waze: '', gmaps: '', bookTitle: '', bookSub: '', slug: suggestSlug() });
   const [restored, setRestored] = useState(false);
   const [touched, setTouched] = useState(false);
   const [palette, setPalette] = useState(PALETTES[0].id);
   const [cover, setCover] = useState<{ file: File; url: string } | null>(null);
   const [device, setDevice] = useState<'phone' | 'desktop'>('phone');
+  const [peek, setPeek] = useState(false);
+  useEffect(() => { if (!peek) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setPeek(false); }; window.addEventListener('keydown', k); document.documentElement.style.overflow = 'hidden'; return () => { window.removeEventListener('keydown', k); document.documentElement.style.overflow = ''; }; }, [peek]);
+  useEffect(() => { if (step !== 0) setPeek(false); }, [step]);
   const [guestMode, setGuestMode] = useState<'empty' | 'file'>('empty');
   const [sheet, setSheet] = useState<{ name: string; head: string[]; body: string[][]; map: ImportField[] } | null>(null);
   const [start, setStart] = useState<'default' | 'copy'>(from ? 'copy' : 'default');
@@ -68,7 +94,7 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
     setF((o) => ({ ...o, type: o.type === t ? '' : t, headline: o.headline && !Object.values(PRESETS).some((x) => x.headline === o.headline) ? o.headline : (o.type === t ? '' : p?.headline ?? '') }));
     if (p && f.type !== t) setPalette(p.palette);
   };
-  const startOver = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } setF({ name: '', type: '', customType: '', date: '', time: '', hebrew: '', venue: '', address: '', description: '', hosts: '', headline: '', waze: '', gmaps: '', slug: suggestSlug() }); setPalette(PALETTES[0].id); setRestored(false); setStep(0); };
+  const startOver = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } setF({ name: '', type: '', customType: '', date: '', time: '', hebrew: '', venue: '', address: '', description: '', hosts: '', headline: '', waze: '', gmaps: '', bookTitle: '', bookSub: '', slug: suggestSlug() }); setPalette(PALETTES[0].id); setRestored(false); setStep(0); };
   const preset = PRESETS[f.type];
   const [showMore, setShowMore] = useState(false);
   const type = f.type === 'אחר' ? f.customType.trim() : f.type;
@@ -82,7 +108,7 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
   ].filter(Boolean);
   const canNext = step !== 0 || !problems.length;
 
-  const design: Design = useMemo(() => { const base = resolveDesign({}); const p = PALETTES.find((x) => x.id === palette) ?? PALETTES[0]; return { ...base, ...applyPalette(base, p), eventType: type } as Design; }, [palette, type]);
+  const design: Design = useMemo(() => { const base = resolveDesign({}); const p = PALETTES.find((x) => x.id === palette) ?? PALETTES[0]; const d0 = { ...base, ...applyPalette(base, p), eventType: type } as Design; return { ...d0, ...typeExtras(type, d0, f) } as Design; }, [palette, type, f]);
   const preview = useMemo(() => ({
     id: 'preview', slug: f.slug, name: f.name || 'שם האירוע', hosts: f.hosts || null, headline: f.headline || f.name || 'שם האירוע', intro_text: f.description || null, closing_text: null,
     event_date: f.date || null, weekday_label: f.date ? weekdayLabel(f.date) : null, hebrew_date: f.hebrew || null, reception_time: f.time || null, ceremony_time: null, end_time: null,
@@ -113,7 +139,7 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
       hebrew_date: f.hebrew.trim() || (f.date ? hebrewDate(f.date) : null), weekday_label: f.date ? weekdayLabel(f.date) : null,
       venue_name: f.venue.trim() || null, address: f.address.trim() || null, intro_text: f.description.trim() || null, hosts: f.hosts.trim() || null, headline: f.headline.trim() || null,
       waze_url: f.waze.trim() || null, gmaps_url: f.gmaps.trim() || null,
-      design: start === 'copy' && copy.design ? { eventType: type } : { palette: design.palette, colors: design.colors, styles: design.styles, fall: design.fall },
+      design: start === 'copy' && copy.design ? { eventType: type } : { palette: design.palette, colors: design.colors, styles: design.styles, fall: design.fall, ...typeExtras(type, design, f) },
       from: start === 'copy' ? src : null, copy: start === 'copy' ? copy : undefined,
       guests: guestMode === 'file' && checked ? checked.rows : undefined,
     }) }).then((r) => r.json()).catch(() => ({ ok: false, message: 'אין חיבור לשרת.' }));
@@ -146,7 +172,7 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
             <div className="wiz__sec">
               <h2>איזה אירוע חוגגים?</h2>
               <div className="wiz__types wiz__chips" role="group" aria-label="סוג האירוע">{EVENT_TYPES.map((t) => (
-                <button key={t} type="button" aria-pressed={f.type === t} onClick={() => pickType(t)}><span aria-hidden="true">{PRESETS[t]?.icon}</span>{t}</button>
+                <button key={t} type="button" aria-pressed={f.type === t} onClick={() => pickType(t)} style={{ '--hue': TYPE_HUE[t] } as React.CSSProperties}><span className="wiz__ico"><TypeIcon type={t} size={22} /></span><span className="wiz__tname">{t}</span></button>
               ))}</div>
               {f.type === 'אחר' && <input className="field" aria-label="סוג אחר" data-testid="w-custom-type" maxLength={40} placeholder="איזה אירוע?" value={f.customType} onChange={(e) => set('customType', e.target.value)} />}
             </div>
@@ -157,6 +183,12 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
                 <Field label="מי מזמינים"><input className="field" maxLength={120} value={f.hosts} onChange={(e) => set('hosts', e.target.value)} placeholder={preset?.hosts ?? 'למשל: נועה ואורי'} /></Field>
                 <Field label="כותרת ההזמנה"><input className="field" maxLength={160} value={f.headline} onChange={(e) => set('headline', e.target.value)} placeholder={preset?.headline ?? 'נשמח לראותכם'} /></Field>
               </div>
+              {f.type === BOOK_TYPE && (
+                <div className="wiz__two">
+                  <Field label="שם הספר"><input className="field" data-testid="w-book-title" maxLength={120} value={f.bookTitle} onChange={(e) => set('bookTitle', e.target.value)} placeholder="יופיע על כריכה תלת-ממדית" /></Field>
+                  <Field label="כותרת משנה"><input className="field" maxLength={160} value={f.bookSub} onChange={(e) => set('bookSub', e.target.value)} placeholder="לא חובה" /></Field>
+                </div>
+              )}
             </div>
             <div className="wiz__sec">
               <h3><b>2</b>מתי</h3>
@@ -164,7 +196,7 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
                 <Field label="תאריך"><input className="field" type="date" data-testid="w-date" value={f.date} onChange={(e) => { setTouched(true); setF((o) => ({ ...o, date: e.target.value, hebrew: e.target.value ? hebrewDate(e.target.value) : o.hebrew })); }} /></Field>
                 <Field label="שעת קבלת פנים"><input className="field" type="time" data-testid="w-time" value={f.time} onChange={(e) => set('time', e.target.value)} /></Field>
               </div>
-              {f.date && <p className="wiz__auto"><span>📅</span>{weekdayLabel(f.date)}{f.hebrew ? ` · ${f.hebrew}` : ''}<button type="button" onClick={() => setShowMore(true)}>שינוי</button></p>}
+              {f.date && <p className="wiz__auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>{weekdayLabel(f.date)}{f.hebrew ? ` · ${f.hebrew}` : ''}<button type="button" onClick={() => setShowMore(true)}>שינוי</button></p>}
             </div>
             <div className="wiz__sec">
               <h3><b>3</b>איפה</h3>
@@ -272,11 +304,41 @@ export default function NewEventWizard({ sources, from }: { sources: { id: strin
           </div>
         </section>
 
+        {step === 0 && !peek && (
+          <button type="button" className="wiz__peek" data-testid="w-peek" onClick={() => setPeek(true)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>תצוגה מקדימה
+          </button>
+        )}
         {step <= 1 && (
-          <aside className={`wiz__preview ${step === 0 ? 'is-side' : ''}`} aria-label="תצוגה מקדימה">
-            <span className="wiz__live"><i aria-hidden="true" />כך האורחים יראו את ההזמנה</span>
-            <div className="tabs" role="tablist">{(['phone', 'desktop'] as const).map((d) => <button key={d} role="tab" aria-selected={device === d} onClick={() => setDevice(d)}>{d === 'phone' ? 'טלפון' : 'מחשב'}</button>)}</div>
-            <div className={`wiz__frame is-${device}`}><div><InvitationView data={preview} preview /></div></div>
+          <aside className={`wiz__preview ${step === 0 ? 'is-side' : ''}${peek ? ' is-open' : ''}`} aria-label="תצוגה מקדימה" role={peek ? 'dialog' : undefined} aria-modal={peek || undefined}>
+            <div className="wiz__pvhead">
+              <span className="wiz__live"><i aria-hidden="true" />תצוגה חיה</span>
+              <div className="wiz__dev" role="tablist" aria-label="מכשיר">{(['phone', 'desktop'] as const).map((d) => (
+                <button key={d} type="button" role="tab" aria-selected={device === d} onClick={() => setDevice(d)} aria-label={d === 'phone' ? 'טלפון' : 'מחשב'}>
+                  {d === 'phone'
+                    ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
+                    : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M8 20.5h8M12 17v3.5" /></svg>}
+                  <span>{d === 'phone' ? 'טלפון' : 'מחשב'}</span>
+                </button>
+              ))}</div>
+              {peek && <button type="button" className="wiz__pvclose" aria-label="סגירת התצוגה" onClick={() => setPeek(false)}>×</button>}
+            </div>
+            <div className="wiz__stage">
+              {device === 'phone' ? (
+                <div className="pm" data-testid="preview-phone">
+                  <div className="pm__screen">
+                    <div className="pm__status" aria-hidden="true"><b>9:41</b><i className="pm__island" /><span className="pm__sig"><i /><i /><i /><i /></span></div>
+                    <Scaled base={390}><InvitationView data={preview} preview /></Scaled>
+                  </div>
+                </div>
+              ) : (
+                <div className="bm" data-testid="preview-desktop">
+                  <div className="bm__top" aria-hidden="true"><span className="bm__dots"><i /><i /><i /></span><span className="bm__url" dir="ltr">kidar-rsvp.vercel.app/{f.slug}</span></div>
+                  <div className="bm__screen"><Scaled base={1280}><InvitationView data={preview} preview /></Scaled></div>
+                </div>
+              )}
+            </div>
+            <p className="wiz__pvlink" dir="ltr" suppressHydrationWarning>/{f.slug}</p>
           </aside>
         )}
       </div>

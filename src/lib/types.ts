@@ -5,7 +5,7 @@ export type TextStyle = {
   font: string; size: number; weight: number; spacing: number; lineHeight: number;
   align: 'right' | 'center' | 'left'; color: string;
 };
-export type ParticleKind = 'petals' | 'feathers' | 'confetti' | 'hearts' | 'stars' | 'ribbons' | 'dots' | 'squares' | 'triangles' | 'sparkles' | 'mix';
+export type ParticleKind = 'petals' | 'feathers' | 'confetti' | 'hearts' | 'stars' | 'ribbons' | 'dots' | 'squares' | 'triangles' | 'sparkles' | 'mix' | 'pages' | 'leaf' | 'gilded';
 export type Design = {
   /** id of the palette the colours came from; 'custom' after a manual colour change */
   palette: string;
@@ -54,13 +54,23 @@ export type Design = {
   /** start loading the venue's site as soon as its name is on screen, so a tap opens it at once (uses the guest's data) */
   venuePreload: boolean;
   /** the small moving picture between the photo and the names */
-  emblem: 'pacifier' | 'stroller' | 'bottle' | 'balloon' | 'crown' | 'moon' | 'gift' | 'heart' | 'star' | 'none';
+  emblem: 'pacifier' | 'stroller' | 'bottle' | 'balloon' | 'crown' | 'moon' | 'gift' | 'heart' | 'star' | 'book' | 'quill' | 'none';
   /** how large each part is drawn, as a multiple of its designed size */
   sizes: { date: number; countdown: number; emblem: number; logo: number; arrow: number; buttons: number; gallery: number };
   /** a size of its own for one line of text, as a multiple of the size its style gives it. Keys: 'headline', 'intro.0', 'closing.1'… */
   lines: Record<string, number>;
   /** 0 = the palette as chosen; 1 = every grey text pulled all the way to the main text colour */
   contrast: number;
+  /** a book launch: the book itself, shown as a 3D volume, and the road that led to it */
+  book: BookInfo | null;
+};
+export type BookInfo = {
+  title: string; subtitle: string; author: string; publisher: string;
+  /** a photo of the real cover; without one the cover is drawn from the texts */
+  cover: string | null;
+  /** the stations of the road, shown as a timeline that draws itself */
+  journeyTitle: string;
+  journey: { icon: 'tent' | 'mountain' | 'pillars' | 'storm' | 'book' | 'star' | 'flag' | 'pen'; title: string; text: string }[];
 };
 export type HeroPos = { x: number; y: number; zoom: number; ratio: string; brightness?: number; contrast?: number; overlay?: number };
 export type Media = { id: string; kind: 'gallery' | 'venue'; url: string; caption: string | null; path?: string | null; sort?: number };

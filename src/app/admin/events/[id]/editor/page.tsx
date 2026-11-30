@@ -13,19 +13,20 @@ import dynamic from 'next/dynamic';
 
 const VenueMap = dynamic(() => import('@/components/invitation/VenueMap'), { ssr: false });
 import InvitationView, { Emblem, EMBLEMS } from '@/components/invitation/InvitationView';
-import { DEFAULT_HERO, HEBREW_FONTS, PALETTES, applyFont, applyPalette, resolveDesign } from '@/lib/defaults';
+import { isBookLaunch, DEFAULT_HERO, HEBREW_FONTS, PALETTES, applyFont, applyPalette, resolveDesign } from '@/lib/defaults';
 import { img } from '@/lib/img';
 import { hebrewDate, weekdayLabel } from '@/lib/hebrew-date';
 import MediaGrid from '@/components/admin/MediaGrid';
 import { refreshPublic } from '@/lib/refresh-public';
-import { MIX, shape } from '@/components/invitation/Particles';
-import type { Design, EventRow, Media, ParticleKind, TextStyle } from '@/lib/types';
+import { GILDED, MIX, shape } from '@/components/invitation/Particles';
+import { JourneyIcon } from '@/components/invitation/BookParts';
+import type { BookInfo, Design, EventRow, Media, ParticleKind, TextStyle } from '@/lib/types';
 
 const TABS = ['תוכן', 'מועד', 'מקום', 'תמונות', 'גדלים', 'טיפוגרפיה', 'צבעים', 'אנימציות', 'אישורי הגעה'] as const;
 type Tab = (typeof TABS)[number];
 const DEVICES = [{ key: 'mobile', label: 'נייד', w: 390 }, { key: 'tablet', label: 'טאבלט', w: 768 }, { key: 'desktop', label: 'מחשב', w: 1180 }] as const;
 const KINDS: { key: ParticleKind; label: string }[] = [
-  { key: 'confetti', label: 'קונפטי' }, { key: 'mix', label: 'מיקס חגיגי' }, { key: 'ribbons', label: 'סרטים' }, { key: 'dots', label: 'עיגולים' }, { key: 'squares', label: 'ריבועים' }, { key: 'triangles', label: 'משולשים' },
+  { key: 'confetti', label: 'קונפטי' }, { key: 'mix', label: 'מיקס חגיגי' }, { key: 'gilded', label: 'דפים וזהב' }, { key: 'leaf', label: 'עלי זהב' }, { key: 'pages', label: 'דפי ספר' }, { key: 'ribbons', label: 'סרטים' }, { key: 'dots', label: 'עיגולים' }, { key: 'squares', label: 'ריבועים' }, { key: 'triangles', label: 'משולשים' },
   { key: 'sparkles', label: 'נצנוצים' }, { key: 'stars', label: 'כוכבים' }, { key: 'hearts', label: 'לבבות' }, { key: 'petals', label: 'עלי כותרת' }, { key: 'feathers', label: 'נוצות' },
 ];
 const COLOR_SETS: { name: string; colors: string[] }[] = [
@@ -47,7 +48,7 @@ const COLOR_KEYS: { key: keyof Design['colors']; label: string }[] = [
   { key: 'accent', label: 'צבע הדגשה' }, { key: 'line', label: 'קווים ומסגרות' }, { key: 'button', label: 'כפתור אישור' }, { key: 'buttonText', label: 'טקסט הכפתור' },
 ];
 
-async function shrink(file: File, max = 2000): Promise<Blob> {
+async function shrink(file: File, max = 2000, q = 0.86): Promise<Blob> {
   if (!file.type.startsWith('image/')) return file;
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -55,7 +56,7 @@ async function shrink(file: File, max = 2000): Promise<Blob> {
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', 0.86));
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', q));
   } catch { return file; }
 }
 
@@ -71,7 +72,7 @@ function KindTile({ kind, colors, thick, label, active, onPick }: { kind: Partic
     spots.forEach(([x, y, rot, r], i) => {
       ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
       ctx.fillStyle = colors[i % colors.length] ?? '#888';
-      shape(ctx, kind === 'mix' ? MIX[i % MIX.length] : kind, r * (kind === 'ribbons' ? 0.7 : 1), thick);
+      shape(ctx, kind === 'mix' ? MIX[i % MIX.length] : kind === 'gilded' ? GILDED[i % GILDED.length] : kind, r * (kind === 'ribbons' ? 0.7 : 1), thick);
       ctx.restore();
     });
   }, [kind, colors, thick]);
@@ -294,6 +295,8 @@ export default function EditorPage() {
 
   const set = <K extends keyof EventRow>(k: K, v: EventRow[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const setDesign = (patch: Partial<Design>) => setDraft((d) => ({ ...d, design: { ...resolveDesign(d.design), ...patch } }));
+  const EMPTY_BOOK: BookInfo = { title: '', subtitle: '', author: '', publisher: '', cover: null, journeyTitle: 'מסע של חיים שלמים', journey: [] };
+  const setBook = (patch: Partial<BookInfo>) => setDraft((d) => { const r = resolveDesign(d.design); return { ...d, design: { ...r, book: { ...EMPTY_BOOK, ...r.book, ...patch } } }; });
   const setStyle = (patch: Partial<TextStyle>) => setDesign({ styles: { ...design.styles, [styleKey]: { ...design.styles[styleKey], ...patch } } });
   const text = (k: keyof EventRow, label: string, opts: { area?: boolean; ltr?: boolean; hint?: string; placeholder?: string } = {}) => (
     <Field label={label} hint={opts.hint}>
@@ -346,7 +349,7 @@ export default function EditorPage() {
       let done = 0;
       const one = async (f: File, sort: number) => {
         if (f.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB).', true); return; }
-        const blob = await shrink(f);
+        const blob = kind === 'hero' ? await shrink(f, 2400, 0.9) : await shrink(f); // the main photo in HD
         const path = `${event.id}/${kind}-${uid()}.jpg`;
         const up = await db.storage.from('event-media').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
         if (up.error) { toast('ההעלאה נכשלה. נסו קובץ JPG או PNG.', true); return; }
@@ -367,6 +370,18 @@ export default function EditorPage() {
       }));
       await loadMedia(); loadHeroes(); void refreshPublic(event.id); toast(kind === 'hero' ? 'התמונה הראשית הוחלפה. הקודמת נשמרה ואפשר לחזור אליה.' : 'התמונות הועלו');
     } finally { setUploading(false); setUpCount(null); }
+  }
+  /** A photo of the book's cover, shown on the 3D volume. */
+  async function uploadCover(files: FileList | null) {
+    const f = files?.[0]; if (!f) return;
+    setUploading(true);
+    try {
+      const blob = await shrink(f, 1600, 0.9); const path = `${event.id}/cover-${uid()}.jpg`;
+      const up = await db.storage.from('event-media').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (up.error) return toast('ההעלאה נכשלה. נסו שוב.', true);
+      setBook({ cover: db.storage.from('event-media').getPublicUrl(path).data.publicUrl });
+      toast('הכריכה נוספה. שמרו כדי שתופיע בהזמנה.');
+    } finally { setUploading(false); }
   }
   /** The venue's logo is kept as it was drawn: a PNG keeps its transparent background. */
   async function uploadLogo(files: FileList | null, key: 'venueLogo' | 'venueWordmark' = 'venueLogo') {
@@ -533,6 +548,7 @@ export default function EditorPage() {
               {text('intro_text', 'טקסט פתיחה', { area: true })}
               {text('hosts', 'בעלי האירוע')}
               {text('closing_text', 'טקסט סיום', { area: true })}
+              {isBookLaunch(design) && <BookPanel book={{ ...EMPTY_BOOK, ...design.book }} onChange={setBook} onCover={uploadCover} />}
               <p className="text-sm text-muted">את כתובת ההזמנה, תצוגת הקישור ב-WhatsApp והקישורים האישיים עורכים במסך <a className="font-medium underline" href={`/admin/events/${event.id}/links`}>קישורים</a>.</p>
             </>}
             {tab === 'מועד' && <>
@@ -810,5 +826,59 @@ export default function EditorPage() {
         </div>
       )}
     </PartCtx.Provider>
+  );
+}
+
+const STATIONS: { key: BookInfo['journey'][number]['icon']; label: string }[] = [
+  { key: 'tent', label: 'אוהל' }, { key: 'mountain', label: 'הרים' }, { key: 'pillars', label: 'מוסדות' }, { key: 'storm', label: 'סערה' },
+  { key: 'flag', label: 'דגל' }, { key: 'pen', label: 'כתיבה' }, { key: 'star', label: 'כוכב' }, { key: 'book', label: 'ספר' },
+];
+/** A book launch: the book's texts, its cover, and the stations of the road shown as a timeline. */
+function BookPanel({ book, onChange, onCover }: { book: BookInfo; onChange: (p: Partial<BookInfo>) => void; onCover: (f: FileList | null) => void }) {
+  const steps = book.journey;
+  const put = (i: number, p: Partial<BookInfo['journey'][number]>) => onChange({ journey: steps.map((s, j) => (j === i ? { ...s, ...p } : s)) });
+  const move = (i: number, by: number) => { const j = i + by; if (j < 0 || j >= steps.length) return; const n = [...steps]; [n[i], n[j]] = [n[j], n[i]]; onChange({ journey: n }); };
+  return (
+    <div className="bookp" data-testid="book-panel">
+      <h3 className="bookp__h">הספר</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="שם הספר"><input className="field" maxLength={120} value={book.title} onChange={(e) => onChange({ title: e.target.value })} /></Field>
+        <Field label="כותרת משנה"><input className="field" maxLength={160} value={book.subtitle} onChange={(e) => onChange({ subtitle: e.target.value })} /></Field>
+        <Field label="מאת"><input className="field" maxLength={120} value={book.author} onChange={(e) => onChange({ author: e.target.value })} /></Field>
+        <Field label="הוצאה לאור"><input className="field" maxLength={200} value={book.publisher} onChange={(e) => onChange({ publisher: e.target.value })} /></Field>
+      </div>
+      <div className="bookp__cover">
+        {book.cover
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={book.cover} alt="הכריכה" />
+          : <span aria-hidden="true"><JourneyIcon name="book" size={26} /></span>}
+        <div>
+          <b>כריכת הספר</b>
+          <small>{book.cover ? 'הכריכה מוצגת על הספר התלת-ממדי.' : 'בלי תמונה, הכריכה מעוצבת מהשם, מהכותב ומההוצאה.'}</small>
+          <div className="flex flex-wrap gap-2">
+            <label role="button" className="btn btn-ghost btn-sm">{book.cover ? 'החלפת הכריכה' : 'העלאת צילום כריכה'}<input type="file" accept="image/*" className="sr-only" onChange={(e) => { onCover(e.target.files); e.target.value = ''; }} /></label>
+            {book.cover && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ cover: null })}>כריכה מעוצבת</button>}
+          </div>
+        </div>
+      </div>
+      <Field label="כותרת ציר הזמן"><input className="field" maxLength={80} value={book.journeyTitle} onChange={(e) => onChange({ journeyTitle: e.target.value })} /></Field>
+      <ol className="bookp__steps">
+        {steps.map((s, i) => (
+          <li key={i}>
+            <div className="bookp__icons" role="group" aria-label={`אייקון לתחנה ${i + 1}`}>
+              {STATIONS.map((x) => <button key={x.key} type="button" title={x.label} aria-label={x.label} aria-pressed={s.icon === x.key} onClick={() => put(i, { icon: x.key })}><JourneyIcon name={x.key} size={20} /></button>)}
+            </div>
+            <input className="field" aria-label={`כותרת תחנה ${i + 1}`} maxLength={80} value={s.title} placeholder="כותרת התחנה" onChange={(e) => put(i, { title: e.target.value })} />
+            <input className="field" aria-label={`פירוט תחנה ${i + 1}`} maxLength={160} value={s.text} placeholder="שורה אחת (לא חובה)" onChange={(e) => put(i, { text: e.target.value })} />
+            <div className="bookp__row">
+              <button type="button" className="btn btn-ghost btn-sm" disabled={!i} onClick={() => move(i, -1)}>למעלה</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={i === steps.length - 1} onClick={() => move(i, 1)}>למטה</button>
+              <button type="button" className="btn btn-ghost btn-sm text-[#b3312f]" onClick={() => onChange({ journey: steps.filter((_, j) => j !== i) })}>מחיקה</button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {steps.length < 8 && <button type="button" className="btn btn-ghost justify-self-start" onClick={() => onChange({ journey: [...steps, { icon: 'star', title: '', text: '' }] })}>+ תחנה בציר הזמן</button>}
+    </div>
   );
 }

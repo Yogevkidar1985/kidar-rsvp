@@ -1,0 +1,54 @@
+// A book launch: the gala design, the 3D book, the journey, the wizard's new type and the preview mockups.
+// usage: node tests/e2e/book.mjs <out dir> <event.json>
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { startMock, SERVICE, ANON } from './mock-supabase.mjs';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const out = process.argv[2] ?? '.'; const ev = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+const APP = 'http://127.0.0.1:3129', MOCK = 54399;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('PASS ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const mock = await startMock(MOCK, root); const sql = mock.sql;
+const cols = Object.keys(ev).filter((k) => k !== 'design' && k !== 'hero_pos');
+await sql(`insert into events (${cols.join(',')}, design, hero_pos, published) values (${cols.map((_, i) => '$' + (i + 1)).join(',')}, $${cols.length + 1}::jsonb, $${cols.length + 2}::jsonb, true)`, [...cols.map((k) => ev[k]), JSON.stringify(ev.design), JSON.stringify(ev.hero_pos)]);
+const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, RSVP_HASH_SECRET: 'test', INVITATION_CACHE_SECONDS: '0' };
+const app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3129', '-H', '127.0.0.1'], { cwd: root, env, stdio: 'ignore' });
+for (let i = 0; i < 60; i++) { try { await fetch(APP + '/admin/login'); break; } catch { await sleep(500); } }
+const browser = await chromium.launch();
+try {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'he-IL' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(`${APP}/${ev.slug}`, { waitUntil: 'networkidle' }); await sleep(1800);
+  ok(await p.locator('.inv.inv--gala.inv--dark').count() === 1, 'the gala design is on');
+  ok(await p.locator('.inv-stage .bk').count() === 1, 'without a photo the hero is the 3D book');
+  ok(await p.locator('canvas.inv-embers').count() === 1, 'gold sparks over the hero');
+  await p.screenshot({ path: path.join(out, 'book-top.png') });
+  await p.locator('[data-testid=book]').scrollIntoViewIfNeeded(); await sleep(2400);
+  ok(await p.locator('[data-testid=journey].in li').count() === 5, 'the journey has five stations, drawn in');
+  await p.screenshot({ path: path.join(out, 'book-journey.png') });
+  await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 150)); } }); await sleep(800);
+  await p.screenshot({ path: path.join(out, 'book-full.png'), fullPage: true });
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(wide <= 1, 'no sideways scroll');
+  await p.locator('button.inv-pick').first().click(); await p.waitForSelector('.sheet form'); await sleep(400);
+  await p.screenshot({ path: path.join(out, 'book-sheet.png') });
+  ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  await ctx.close();
+  // the wizard, signed in
+  for (const [name, opt] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', devices['iPhone 13']]]) {
+    const c = await browser.newContext({ ...opt, locale: 'he-IL' }); const q = await c.newPage();
+    await q.goto(APP + '/admin/login'); await q.fill('input', '1007'); await q.click('button[aria-label="כניסה"]'); await q.waitForURL((u) => !u.pathname.includes('login'));
+    await q.goto(APP + '/admin/new', { waitUntil: 'networkidle' }); await sleep(800);
+    await q.locator('.wiz__types button', { hasText: 'הוצאת ספר' }).click(); await q.fill('[data-testid=w-name]', 'השקת הספר'); await q.fill('[data-testid=w-book-title]', 'ממלכת ישראל ויהודה'); await sleep(900);
+    ok(await q.locator('.wiz__types button svg').count() === 9, `${name}: nine drawn icons, no emoji`);
+    if (name === 'phone') { await q.screenshot({ path: path.join(out, `wiz-${name}.png`) }); await q.click('[data-testid=w-peek]'); await sleep(900); ok(await q.locator('.wiz__preview.is-open [data-testid=preview-phone]').isVisible(), 'phone: the preview opens full screen'); }
+    await q.screenshot({ path: path.join(out, `wiz-${name}-preview.png`) });
+    if (name === 'desktop') { await q.click('.wiz__dev button[aria-label="מחשב"]'); await sleep(900); await q.screenshot({ path: path.join(out, 'wiz-desktop-browser.png') }); }
+    await c.close();
+  }
+} catch (e) { fail++; console.log('FAIL run stopped ' + String(e).slice(0, 300)); }
+finally { await browser.close(); app.kill(); await new Promise((r) => mock.server.close(r)); }
+console.log(`${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

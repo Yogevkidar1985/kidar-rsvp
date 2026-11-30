@@ -4,7 +4,8 @@ import { shortLink } from '@/lib/templates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PublicInvitation, TextStyle, Design } from '@/lib/types';
-import { DEFAULT_HERO, resolveDesign } from '@/lib/defaults';
+import { DEFAULT_HERO, isBookLaunch, isDark, resolveDesign } from '@/lib/defaults';
+import { Book3D, Embers, Journey } from './BookParts';
 import { fontStack, fontsHref } from '@/lib/fonts';
 import { dateParts } from '@/lib/hebrew-date';
 import { googleCalendarUrl } from '@/lib/calendar';
@@ -84,7 +85,7 @@ function SitePanel({ src, title, open, onClose }: { src: string; title: string; 
 /** The small picture between the photo and the names. Drawn in the invitation's own colour, and it moves a little. */
 export const EMBLEMS: { key: Design['emblem']; label: string }[] = [
   { key: 'pacifier', label: 'מוצץ' }, { key: 'stroller', label: 'עגלה' }, { key: 'bottle', label: 'בקבוק' }, { key: 'balloon', label: 'בלון' }, { key: 'crown', label: 'כתר' },
-  { key: 'moon', label: 'ירח' }, { key: 'gift', label: 'מתנה' }, { key: 'heart', label: 'לב' }, { key: 'star', label: 'כוכב' }, { key: 'none', label: 'בלי' },
+  { key: 'moon', label: 'ירח' }, { key: 'gift', label: 'מתנה' }, { key: 'heart', label: 'לב' }, { key: 'star', label: 'כוכב' }, { key: 'book', label: 'ספר' }, { key: 'quill', label: 'נוצת כתיבה' }, { key: 'none', label: 'בלי' },
 ];
 /** Each drawing fills its square to the same degree, so one size means the same for all of them. */
 const EMBLEM_BOX: Partial<Record<Design['emblem'], string>> = { pacifier: '7 5 50 54', stroller: '6 6 52 52', bottle: '5 4 54 54', balloon: '5 5 54 54', gift: '4 5 56 56' };
@@ -127,6 +128,20 @@ export function Emblem({ kind }: { kind: Design['emblem'] }) {
         </svg>
       )}
       {kind === 'heart' && <svg {...common}><path d="M32 52S10 39 10 24a11 11 0 0 1 22-3 11 11 0 0 1 22 3c0 15-22 28-22 28Z" fill="currentColor" fillOpacity=".16" /></svg>}
+      {kind === 'book' && (
+        <svg {...common} strokeWidth={2.2}>
+          <path d="M32 17c-6-4-14-5-24-4v34c10-1 18 0 24 4 6-4 14-5 24-4V13c-10-1-18 0-24 4Z" fill="currentColor" fillOpacity=".12" />
+          <path d="M32 17v34" />
+          <g className="em-page"><path d="M32 17c4-3 10-4.4 17-4.2V46.5c-7-.2-13 1-17 4.5Z" fill="currentColor" fillOpacity=".22" /></g>
+          <path d="M14 21c4.5 0 8 .8 11 2.2M14 28c4.5 0 8 .8 11 2.2M14 35c4.5 0 8 .8 11 2.2" strokeWidth="1.6" opacity=".7" />
+        </svg>
+      )}
+      {kind === 'quill' && (
+        <svg {...common} strokeWidth={2.2}>
+          <g className="em-quill"><path d="M52 8C37 11 25 23 20 41l-4 9 8-5c17-5 27-18 28-37Z" fill="currentColor" fillOpacity=".16" /><path d="m20 41 15-15M27 34h9" /></g>
+          <path d="M10 56h22" opacity=".6" />
+        </svg>
+      )}
       {kind === 'star' && <svg {...common}><path d="m32 8 6.5 15.5L55 25l-12.5 11L46 53l-14-8.5L18 53l3.5-17L9 25l16.5-1.5Z" fill="currentColor" fillOpacity=".16" /></svg>}
     </span>
   );
@@ -210,6 +225,9 @@ const ANSWERED: Record<Answer, string> = { attending: 'אישרתם הגעה', m
 
 export default function InvitationView({ data, token = null, preview = false, celebrateKey = 0, test = false }: Props) {
   const d = useMemo(() => resolveDesign(data.design), [data.design]);
+  const book = isBookLaunch(d) ? d.book : null;
+  const gala = isBookLaunch(d);
+  const dark = isDark(d.colors.bg);
   const [guest, setGuest] = useState(data.guest);
   const [sheet, setSheet] = useState<null | 'rsvp' | 'cal' | 'nav' | 'share' | 'contact' | 'map' | 'site'>(null);
   const [pick, setPick] = useState<Answer | null>(null);
@@ -368,7 +386,8 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const amaps = place ? `https://maps.apple.com/?daddr=${encodeURIComponent(place)}` : null;
   const hostWa = data.contact_phone ? intlPhone(data.contact_phone) : null;
   const tel = data.contact_phone?.replace(/[^\d+]/g, '');
-  const hero = safeHttpUrl(data.hero_url) ?? DEFAULT_HERO;
+  // the stock baby photograph belongs to a brit only: another event without a photo opens on its own design
+  const hero = safeHttpUrl(data.hero_url) ?? (!d.eventType || d.eventType === 'ברית' ? DEFAULT_HERO : null);
   const pos = Object.assign({ x: 50, y: 50, zoom: 1, ratio: '4/5', brightness: 1, contrast: 1, overlay: 0 }, data.hero_pos);
   const gallery = data.media.filter((m) => m.kind === 'gallery');
   const venue = data.media.filter((m) => m.kind === 'venue');
@@ -435,7 +454,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
   );
 
   return (
-    <div className="inv" style={vars} dir="rtl">
+    <div className={`inv${dark ? ' inv--dark' : ''}${gala ? ' inv--gala' : ''}`} style={vars} dir="rtl">
       {fonts && <link rel="stylesheet" href={fonts} />}
       {test && <div className="inv-test" role="status">מצב בדיקה · תשובה שתישלח מכאן לא נשמרת ולא נספרת</div>}
       <div className={`inv-col${anim ? ' inv-load' : ''}`}>
@@ -445,20 +464,22 @@ export default function InvitationView({ data, token = null, preview = false, ce
             style={{ position: 'absolute', top: 0, insetInline: 0, width: '100%', height: origin.top + origin.height + 300, zIndex: 5 }} />
         )}
 
-        <div ref={heroRef} className={hero || preview ? `inv-hero ${d.heroShape}` : 'inv-hero-none'} style={hero || preview ? ({ aspectRatio: pos.ratio, '--hero-pt': `${(() => { const [w, h] = String(pos.ratio).split('/').map(Number); return w && h ? (h / w) * 100 : 125; })()}%` } as React.CSSProperties) : undefined}>
+        <div ref={heroRef} className={hero || preview || book ? `inv-hero ${d.heroShape}${gala ? ' inv-hero--gala' : ''}` : 'inv-hero-none'} style={hero || preview || book ? ({ aspectRatio: pos.ratio, '--hero-pt': `${(() => { const [w, h] = String(pos.ratio).split('/').map(Number); return w && h ? (h / w) * 100 : 125; })()}%` } as React.CSSProperties) : undefined}>
           {hero ? (
             <div className={anim ? 'inv-kenburns' : ''} style={{ position: 'absolute', inset: 0 }}>
               <div ref={driftRef} className="inv-drift">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(hero, 828)} srcSet={img(hero, 828) === hero ? undefined : `${img(hero, 640)} 640w, ${img(hero, 828)} 828w, ${img(hero, 1080)} 1080w`} sizes="(max-width: 520px) 100vw, 520px" alt={data.name} fetchPriority="high" decoding="async"
+                <img src={img(hero, 828, 85)} srcSet={img(hero, 828, 85) === hero ? undefined : `${img(hero, 640, 85)} 640w, ${img(hero, 828, 85)} 828w, ${img(hero, 1080, 85)} 1080w, ${img(hero, 1200, 85)} 1200w, ${img(hero, 1920, 85)} 1920w`} sizes="(max-width: 520px) 100vw, 520px" alt={data.name} fetchPriority="high" decoding="async"
                   style={{ objectPosition: `${pos.x}% ${pos.y}%`, transform: `scale(${pos.zoom})`, transformOrigin: `${pos.x}% ${pos.y}%`, filter: `brightness(${pos.brightness}) contrast(${pos.contrast})` }} />
               </div>
               {pos.overlay > 0 && <div className="inv-veil" style={{ opacity: pos.overlay }} />}
             </div>
           ) : (
-            <div className="inv-hero-empty">{preview ? 'כאן תופיע התמונה הראשית. מעלים אותה בלשונית "תמונות".' : ''}</div>
+            book ? <div className="inv-stage"><Book3D book={book} /></div>
+              : <div className="inv-hero-empty">{preview ? 'כאן תופיע התמונה הראשית. מעלים אותה בלשונית "תמונות".' : ''}</div>
           )}
-          {hero && <button type="button" className="inv-scroll" data-testid="to-rsvp" aria-label="מעבר לאישור ההגעה" onClick={() => { if (!preview) rsvpRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}><i aria-hidden="true" /><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 8 6 6 6-6" /><path d="m6 13 6 6 6-6" opacity=".45" /></svg></button>}
+          {gala && <><i className="inv-rays" aria-hidden="true" />{!calm && <Embers className="inv-embers" />}</>}
+          {(hero || book) && <button type="button" className="inv-scroll" data-testid="to-rsvp" aria-label="מעבר לאישור ההגעה" onClick={() => { if (!preview) rsvpRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }}><i aria-hidden="true" /><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 8 6 6 6-6" /><path d="m6 13 6 6 6-6" opacity=".45" /></svg></button>}
         </div>
 
         <main className="inv-body">
@@ -468,7 +489,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
               <div className="inv-crest">
                 {lively && <Lottie className="inv-sparkle" animationData={sparkle} loop={3} aria-hidden="true" />}
                 {d.latin && <p className="inv-latin" dir="ltr" lang="en">{L('latin', d.latin)}</p>}
-                {data.hosts && <p className="inv-names" style={css(d.styles.hosts)}>{L('names', data.hosts)}</p>}
+                {data.hosts && <p className={`inv-names${gala ? ' inv-gold' : ''}`} style={css(d.styles.hosts)}>{L('names', data.hosts)}</p>}
                 {data.name && <p className="inv-kicker">{L('kicker', data.name)}</p>}
               </div>
               {lively ? <Lottie className="inv-orn-draw" animationData={ornament} loop={false} aria-hidden="true" /> : <Ornament />}
@@ -486,6 +507,25 @@ export default function InvitationView({ data, token = null, preview = false, ce
               </Reveal>
             )}
           </section>
+
+          {book && (
+            <section className="inv-sec inv-book" data-testid="book">
+              <Reveal on={anim}>
+                {hero && <Book3D book={book} />}
+                <span className="inv-eyebrow">הספר</span>
+                <h2 className="inv-book__title inv-gold">{book.title}</h2>
+                {book.subtitle && <p className="inv-book__sub">{book.subtitle}</p>}
+                {book.author && <p className="inv-book__by">מאת {book.author}</p>}
+                {book.publisher && <p className="inv-book__pub">{book.publisher}</p>}
+              </Reveal>
+              {book.journey.length > 0 && (
+                <Reveal on={anim}>
+                  <h3 className="inv-journey-title">{book.journeyTitle || 'מסע של חיים שלמים'}</h3>
+                  <Journey book={book} />
+                </Reveal>
+              )}
+            </section>
+          )}
 
           {(date || data.hebrew_date || times.length > 0) && (
             <section className="inv-sec">
