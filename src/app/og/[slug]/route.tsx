@@ -43,7 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const k = hero ? 0.7 : 1, n = (x: number) => Math.round(x * k);
   const W = n(1200), H = n(630), textW = hero ? n(700) : W;
 
-  return new ImageResponse(
+  const png = new ImageResponse(
     (
       <div style={{ width: W, height: H, display: 'flex', background: c.surface, color: c.ink, fontFamily: 'Heebo' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -72,4 +72,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       headers: { 'Cache-Control': 'public, max-age=300, s-maxage=300' },
     },
   );
+  const raw = Buffer.from(await png.arrayBuffer());
+  const cache = 'public, max-age=300, s-maxage=300';
+  try {
+    const sharp = (await import('sharp')).default;
+    const jpg = await sharp(raw).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+    return new Response(new Uint8Array(jpg), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': cache } });
+  } catch {
+    return new Response(new Uint8Array(raw), { headers: { 'Content-Type': 'image/png', 'Cache-Control': cache } }); // without the converter the PNG is still a valid picture
+  }
 }

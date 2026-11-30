@@ -41,17 +41,22 @@ export function EventProvider({ id, children }: { id: string; children: React.Re
   useEffect(() => {
     let live = true;
     (async () => {
-      const { data: { user } } = await db.auth.getUser();
-      const [ev, mem] = await Promise.all([
+      // the session is read from this device; the database still checks every row against the signed-in user
+      const { data: { session } } = await db.auth.getSession();
+      const uid = session?.user.id;
+      const [ev, mem, g, t] = await Promise.all([
         db.from('events').select('*').eq('id', id).maybeSingle(),
-        user ? db.from('event_members').select('role').eq('event_id', id).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+        uid ? db.from('event_members').select('role').eq('event_id', id).eq('user_id', uid).maybeSingle() : Promise.resolve({ data: null }),
+        db.from('guests').select('*').eq('event_id', id).order('family_name'),
+        db.from('tables').select('*').eq('event_id', id).order('created_at'),
       ]);
       if (!live) return;
       if (!ev.data) { setState('missing'); return; }
-      setEvent(ev.data as EventRow);
-      setRole(((mem.data as { role: Role } | null)?.role) ?? 'viewer');
-      await reload();
-      if (live) setState('ready');
+      const r = ((mem.data as { role: Role } | null)?.role) ?? 'viewer';
+      setEvent(ev.data as EventRow); setRole(r);
+      if (g.data) setGuests(g.data as Guest[]);
+      if (t.data) setTables(t.data as TableRow[]);
+      setState('ready');
     })();
     const ch = db.channel(`event-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guests', filter: `event_id=eq.${id}` }, () => { void reload(); })

@@ -341,24 +341,29 @@ export default function EditorPage() {
     try {
       const list = Array.from(files).slice(0, kind === 'hero' ? 1 : 12);
       setUpCount({ done: 0, total: list.length });
-      for (const [n, f] of list.entries()) {
-        setUpCount({ done: n, total: list.length });
-        if (f.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB).', true); continue; }
+      // up to three photos travel at once; each keeps the place it was picked in
+      let done = 0;
+      const one = async (f: File, sort: number) => {
+        if (f.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB).', true); return; }
         const blob = await shrink(f);
         const path = `${event.id}/${kind}-${crypto.randomUUID()}.jpg`;
         const up = await db.storage.from('event-media').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
-        if (up.error) { toast('ההעלאה נכשלה. נסו קובץ JPG או PNG.', true); continue; }
+        if (up.error) { toast('ההעלאה נכשלה. נסו קובץ JPG או PNG.', true); return; }
         const url = db.storage.from('event-media').getPublicUrl(path).data.publicUrl;
         if (kind === 'hero') {
           const pos = { ...draft.hero_pos, x: 50, y: 50, zoom: 1, ratio: draft.hero_pos?.ratio ?? '4/5' };
           const { data, error } = await db.from('events').update({ hero_url: url, hero_pos: pos }).eq('id', event.id).select('*').single();
-          if (error || !data) { toast(dbError(error), true); continue; }
+          if (error || !data) { toast(dbError(error), true); return; }
           setEvent(data as EventRow); setDraftRaw((d) => ({ ...d, hero_url: url, hero_pos: pos, updated_at: (data as EventRow).updated_at }));
         } else {
-          const { error } = await db.from('media_assets').insert({ event_id: event.id, kind, url, path, sort: next++ });
+          const { error } = await db.from('media_assets').insert({ event_id: event.id, kind, url, path, sort });
           if (error) toast(dbError(error), true);
         }
-      }
+      };
+      const queue = list.map((f, i) => ({ f, sort: next + i }));
+      await Promise.all(Array.from({ length: Math.min(3, queue.length) }, async () => {
+        for (let job = queue.shift(); job; job = queue.shift()) { await one(job.f, job.sort); done++; setUpCount({ done: Math.min(done, list.length - 1), total: list.length }); }
+      }));
       await loadMedia(); loadHeroes(); void refreshPublic(event.id); toast(kind === 'hero' ? 'התמונה הראשית הוחלפה. הקודמת נשמרה ואפשר לחזור אליה.' : 'התמונות הועלו');
     } finally { setUploading(false); setUpCount(null); }
   }
