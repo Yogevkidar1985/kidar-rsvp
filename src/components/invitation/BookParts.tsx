@@ -108,23 +108,42 @@ export function Book3D({ book }: { book: BookInfo }) {
   );
 }
 
-/** "The road here": stations joined by a gold line that draws itself as the reader arrives. */
+const CHAPTER = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+/**
+ * "The road here", told as the chapters of a book: each station is a card on a gold rail that draws itself as the reader
+ * reaches it, a light travels down the rail, and the last station, the book itself, opens with rays of gold.
+ */
 export function Journey({ book }: { book: BookInfo }) {
   const ref = useRef<HTMLOListElement>(null);
-  const [seen, setSeen] = useState(false);
+  const [seen, setSeen] = useState(-1);
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.2 });
-    io.observe(el); return () => io.disconnect();
-  }, []);
-  if (!book.journey.length) return null;
+    const items = Array.from(el.querySelectorAll<HTMLElement>('[data-st]'));
+    if (typeof IntersectionObserver === 'undefined') { setSeen(items.length); return; }
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) { const n = Number((e.target as HTMLElement).dataset.st); setSeen((v) => Math.max(v, n)); io.unobserve(e.target); }
+    }, { threshold: 0.35, rootMargin: '0px 0px -8% 0px' });
+    items.forEach((x) => io.observe(x)); return () => io.disconnect();
+  }, [book.journey.length]);
+  const steps = book.journey; if (!steps.length) return null;
+  const last = steps.length - 1;
   return (
-    <ol ref={ref} className={`jr${seen ? ' in' : ''}`} data-testid="journey">
-      {book.journey.map((s, i) => (
-        <li key={i} style={{ '--i': i } as React.CSSProperties}>
-          <span className="jr__dot"><JourneyIcon name={s.icon} size={22} /></span>
-          <div className="jr__txt"><b>{s.title}</b>{s.text && <span>{s.text}</span>}</div>
+    <ol ref={ref} className={`jr${seen >= last ? ' is-done' : ''}`} data-testid="journey" style={{ '--n': steps.length } as React.CSSProperties}>
+      {steps.map((s, i) => i < last ? (
+        <li key={i} data-st={i} className={`jr__st${seen >= i ? ' in' : ''}`}>
+          <span className="jr__med"><JourneyIcon name={s.icon} size={24} /></span>
+          <div className="jr__card">
+            <span className="jr__ch">פרק {CHAPTER[i] ?? i + 1}</span>
+            <b>{s.title}</b>
+            {s.text && <span className="jr__txt">{s.text}</span>}
+          </div>
+        </li>
+      ) : (
+        <li key={i} data-st={i} className={`jr__end${seen >= i ? ' in' : ''}`}>
+          <span className="jr__sun" aria-hidden="true" />
+          <span className="jr__med jr__med--gold"><JourneyIcon name={s.icon} size={30} /></span>
+          <b className="inv-gold">{s.title}</b>
+          {s.text && <span className="jr__txt">{s.text}</span>}
         </li>
       ))}
     </ol>

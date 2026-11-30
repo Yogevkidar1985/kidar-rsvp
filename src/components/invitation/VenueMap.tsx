@@ -10,10 +10,12 @@ import 'leaflet/dist/leaflet.css';
  */
 type Props = { lat: number; lng: number; label: string; sublabel?: string; zoom?: number; onPick?: (lat: number, lng: number) => void;
   /** false: a still picture of the map inside a scrolling page, so a finger moving down the page never drags the map instead */
-  interactive?: boolean };
+  interactive?: boolean;
+  /** a dark invitation: a night map (CARTO's dark layer, light roads on black, tinted to the palette) */
+  dark?: boolean };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, onPick, interactive = true }: Props) {
+export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, onPick, interactive = true, dark = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -27,10 +29,15 @@ export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, on
       const map = L.map(box.current, { center: [lat, lng], zoom, zoomControl: interactive, attributionControl: true, scrollWheelZoom: false,
         dragging: interactive, touchZoom: interactive, doubleClickZoom: interactive, boxZoom: interactive, keyboard: interactive });
       // OpenStreetMap's own tiles need no key. The stylesheet drains their colour to the pale layer the design calls for.
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
-      }).addTo(map);
+      const osm = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+      if (dark) {
+        // Esri's dark grey canvas (no key): light roads on a dark ground, names in a second, transparent layer
+        const esri = (n: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
+        L.tileLayer(esri('World_Dark_Gray_Base'), { maxZoom: 16, maxNativeZoom: 16, attribution: `Esri, HERE, Garmin, ${osm}` }).addTo(map);
+        L.tileLayer(esri('World_Dark_Gray_Reference'), { maxZoom: 16, maxNativeZoom: 16 }).addTo(map);
+      } else {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osm }).addTo(map);
+      }
       // the credit to the map library opens beside the invitation, never instead of it
       map.attributionControl?.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
       const icon = L.divIcon({
@@ -55,8 +62,8 @@ export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, on
       cleanup = () => { timers.forEach(clearTimeout); ro.disconnect(); seen?.disconnect(); map.remove(); };
     })();
     return () => { dead = true; cleanup(); };
-  }, [lat, lng, label, sublabel, zoom, interactive]);
+  }, [lat, lng, label, sublabel, zoom, interactive, dark]);
 
   // the map lays its tiles out left to right; the plate above the pin declares its own direction
-  return <div ref={box} className="venue-map" role="img" aria-label={`מפה: ${label}${sublabel ? `, ${sublabel}` : ''}`} dir="ltr" data-testid="venue-map" />;
+  return <div ref={box} className={`venue-map${dark ? ' is-night' : ''}`} role="img" aria-label={`מפה: ${label}${sublabel ? `, ${sublabel}` : ''}`} dir="ltr" data-testid="venue-map" />;
 }

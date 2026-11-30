@@ -10,6 +10,7 @@ import { startMock, SERVICE, ANON } from './mock-supabase.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = process.argv[2] ?? '.'; const ev = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+if (process.argv[4]) ev.hero_url = process.argv[4]; // a portrait, to see the photo version
 const APP = 'http://127.0.0.1:3129', MOCK = 54399;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('PASS ' + m); } else { fail++; console.log('FAIL ' + m); } };
@@ -24,11 +25,14 @@ try {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'he-IL' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`${APP}/${ev.slug}`, { waitUntil: 'networkidle' }); await sleep(1800);
   ok(await p.locator('.inv.inv--gala.inv--dark').count() === 1, 'the gala design is on');
-  ok(await p.locator('.inv-stage .bk').count() === 1, 'without a photo the hero is the 3D book');
+  ok(await p.locator(ev.hero_url ? '.inv-book .bk' : '.inv-stage .bk').count() === 1, ev.hero_url ? 'with a portrait the book stands in its own section' : 'without a photo the hero is the 3D book');
   ok(await p.locator('canvas.inv-embers').count() === 1, 'gold sparks over the hero');
   await p.screenshot({ path: path.join(out, 'book-top.png') });
   await p.locator('[data-testid=book]').scrollIntoViewIfNeeded(); await sleep(2400);
-  ok(await p.locator('[data-testid=journey].in li').count() === 5, 'the journey has five stations, drawn in');
+  for (const li of await p.locator('[data-testid=journey] > li').all()) { await li.scrollIntoViewIfNeeded(); await sleep(500); }
+  await p.locator('[data-testid=journey]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await sleep(1600);
+  ok(await p.locator('[data-testid=journey] > li.in').count() === 5, 'the journey opens all five chapters as they are reached');
+  await p.locator('[data-testid=journey]').screenshot({ path: path.join(out, 'book-chapters.png') });
   await p.screenshot({ path: path.join(out, 'book-journey.png') });
   await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 150)); } }); await sleep(800);
   await p.screenshot({ path: path.join(out, 'book-full.png'), fullPage: true });

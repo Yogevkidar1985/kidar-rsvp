@@ -396,7 +396,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const rsvpOpen = data.rsvp_settings?.open !== false;
   const status: Answer | null = mine?.status ?? (guest && guest.status !== 'pending' ? (guest.status as Answer) : null);
   // a gala sets its names and titles in a classic book serif
-  const fonts = fontsHref(isBookLaunch(d) ? [d.font, 'Frank Ruhl Libre', 'Cinzel'] : [d.font]);
+  const fonts = fontsHref([d.font]);
   const vars = {
     '--inv-bg': d.colors.bg, '--inv-surface': d.colors.surface, '--inv-soft': d.colors.soft, '--inv-ink': d.colors.ink, '--inv-muted': `color-mix(in srgb, ${d.colors.muted} ${Math.round(100 - clamp(d.contrast, 0, 1) * 100)}%, ${d.colors.ink})`,
     '--sz-date': String(clamp(d.sizes.date, 0.5, 1)), '--sz-count': String(clamp(d.sizes.countdown, 0.5, 2)), '--sz-emblem': String(clamp(d.sizes.emblem, 0.5, 2.5)), '--sz-logo': String(clamp(d.sizes.logo, 0.5, 2.5)),
@@ -491,7 +491,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
                 {lively && <Lottie className="inv-sparkle" animationData={sparkle} loop={3} aria-hidden="true" />}
                 {d.latin && <p className="inv-latin" dir="ltr" lang="en">{L('latin', d.latin)}</p>}
                 {data.hosts && <p className={`inv-names${gala ? ' inv-gold' : ''}`} style={css(d.styles.hosts)}>{L('names', data.hosts)}</p>}
-                {data.name && <p className="inv-kicker">{L('kicker', data.name)}</p>}
+                {data.name && !gala && <p className="inv-kicker">{L('kicker', data.name)}</p>}
               </div>
               {lively ? <Lottie className="inv-orn-draw" animationData={ornament} loop={false} aria-hidden="true" /> : <Ornament />}
             </Reveal>
@@ -516,7 +516,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
                 <span className="inv-eyebrow">הספר</span>
                 <h2 className="inv-book__title inv-gold">{book.title}</h2>
                 {book.subtitle && <p className="inv-book__sub">{book.subtitle}</p>}
-                {book.author && <p className="inv-book__by">מאת {book.author}</p>}
+                {book.author && book.author !== data.hosts && <p className="inv-book__by">מאת {book.author}</p>}
                 {book.publisher && <p className="inv-book__pub">{book.publisher}</p>}
               </Reveal>
               {book.journey.length > 0 && (
@@ -572,7 +572,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
                   <div className="way__map" ref={wayRef}>
                     {wayOn
                       ? d.geo
-                        ? <VenueMap interactive={false} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} />
+                        ? <VenueMap dark={dark} interactive={false} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} />
                         : <iframe title={`מפה: ${place}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" tabIndex={-1} />
                       : <span className="way__skeleton" aria-hidden="true" />}
                     <button type="button" className="way__open" data-testid="map-open" onClick={() => !preview && setSheet('map')} aria-label="פתיחת המפה המלאה"><span><Icon name="map" size={16} />מפה מלאה</span></button>
@@ -658,7 +658,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
           {place && <p className="sheet-sub">{place}</p>}
           <div className="inv-map">
             {d.geo
-              ? <VenueMap lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} sublabel={data.address ?? ''} />
+              ? <VenueMap dark={dark} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} sublabel={data.address ?? ''} />
               : <iframe title={`מפה: ${place}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />}
           </div>
           <div className="inv-choices">

@@ -20,7 +20,7 @@ export const PALETTES: Palette[] = [
 ];
 
 /** Hebrew families offered as the single invitation font. The first is the default. */
-export const HEBREW_FONTS = ['Heebo', 'Assistant', 'Noto Sans Hebrew', 'Rubik'];
+export const HEBREW_FONTS = ['Heebo', 'Assistant', 'Noto Sans Hebrew', 'Rubik', 'Frank Ruhl Libre'];
 
 const t = (font: string, size: number, weight: number, color: string, extra: Partial<TextStyle> = {}): TextStyle =>
   ({ font, size, weight, spacing: 0, lineHeight: 1.3, align: 'center', color, ...extra });
