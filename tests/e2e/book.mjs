@@ -32,6 +32,9 @@ try {
   await p.screenshot({ path: path.join(out, 'book-journey.png') });
   await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 150)); } }); await sleep(800);
   await p.screenshot({ path: path.join(out, 'book-full.png'), fullPage: true });
+  await p.locator('[data-testid=way-card]').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 150)); await sleep(4000);
+  await p.locator('[data-testid=way-card]').screenshot({ path: path.join(out, 'book-map.png') });
+  ok(await p.locator('.pm-pin__label').isVisible(), 'the map shows the pin with the place name');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(wide <= 1, 'no sideways scroll');
   await p.locator('button.inv-pick').first().click(); await p.waitForSelector('.sheet form'); await sleep(400);
   await p.screenshot({ path: path.join(out, 'book-sheet.png') });

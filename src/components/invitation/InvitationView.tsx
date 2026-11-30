@@ -395,7 +395,8 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const yt = video ? youtubeId(video) : null;
   const rsvpOpen = data.rsvp_settings?.open !== false;
   const status: Answer | null = mine?.status ?? (guest && guest.status !== 'pending' ? (guest.status as Answer) : null);
-  const fonts = fontsHref([d.font]);
+  // a gala sets its names and titles in a classic book serif
+  const fonts = fontsHref(isBookLaunch(d) ? [d.font, 'Frank Ruhl Libre', 'Cinzel'] : [d.font]);
   const vars = {
     '--inv-bg': d.colors.bg, '--inv-surface': d.colors.surface, '--inv-soft': d.colors.soft, '--inv-ink': d.colors.ink, '--inv-muted': `color-mix(in srgb, ${d.colors.muted} ${Math.round(100 - clamp(d.contrast, 0, 1) * 100)}%, ${d.colors.ink})`,
     '--sz-date': String(clamp(d.sizes.date, 0.5, 1)), '--sz-count': String(clamp(d.sizes.countdown, 0.5, 2)), '--sz-emblem': String(clamp(d.sizes.emblem, 0.5, 2.5)), '--sz-logo': String(clamp(d.sizes.logo, 0.5, 2.5)),
