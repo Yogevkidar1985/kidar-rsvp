@@ -211,7 +211,7 @@ export default function Overview() {
 
       {askPref && (
         <Modal title={`מי ביקש ${askPref}`} onClose={() => setAskPref(null)} wide>
-          <p className="who__sum" data-testid="pref-sum">{prefFamilies.length} משפחות · {prefFamilies.reduce((t, x) => t + x.n, 0)} מנות</p>
+          <p className="who__sum" data-testid="pref-sum">{(() => { const f = prefFamilies.length, m = prefFamilies.reduce((t, x) => t + x.n, 0); return `${f === 1 ? 'משפחה אחת' : `${f} משפחות`} · ${m === 1 ? 'מנה אחת' : `${m} מנות`}`; })()}</p>
           <ul className="who" data-testid="pref-list">
             {prefFamilies.map(({ g, n, said, party }) => (
               <li key={g.id}>
