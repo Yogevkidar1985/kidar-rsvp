@@ -1,4 +1,5 @@
 'use client';
+import { PREFS, joinPrefs, splitPrefs } from '@/lib/prefs';
 import { Icon } from '@/components/admin/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -429,7 +430,18 @@ export default function GuestsPage() {
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={edit.draft.reminders_enabled} onChange={(e) => set('reminders_enabled', e.target.checked)} />לכלול בתזכורות אוטומטיות</label>
               <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={edit.draft.opted_out} onChange={(e) => set('opted_out', e.target.checked)} />ביקשו לא לקבל הודעות WhatsApp</label>
             </>}
-            <Field label="העדפות מיוחדות (מהאורח)"><input className="field" maxLength={500} value={edit.draft.preferences} onChange={(e) => set('preferences', e.target.value)} /></Field>
+            <div className="prefdd" data-testid="prefs-field">
+              <span className="label">העדפות מיוחדות</span>
+              <details>
+                <summary data-testid="prefs-open"><span>{splitPrefs(edit.draft.preferences).picked.join(', ') || (splitPrefs(edit.draft.preferences).other ? 'אחר' : 'בחירה מהרשימה')}</span></summary>
+                <div className="prefdd__list">
+                  {PREFS.map((x) => { const cur = splitPrefs(edit.draft.preferences); const on = cur.picked.includes(x); return (
+                    <label key={x}><input type="checkbox" checked={on} onChange={() => set('preferences', joinPrefs(on ? cur.picked.filter((k) => k !== x) : [...cur.picked, x], cur.other))} />{x}</label>
+                  ); })}
+                </div>
+              </details>
+              <input className="field" maxLength={300} placeholder="העדפה אחרת (לא חובה)" aria-label="העדפה אחרת" data-testid="prefs-other" key={edit.id ?? 'new'} defaultValue={splitPrefs(edit.draft.preferences).other} onChange={(e) => set('preferences', joinPrefs(splitPrefs(edit.draft.preferences).picked, e.target.value))} />
+            </div>
             <Field label="הערה מהאורח"><input className="field" maxLength={500} value={edit.draft.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
             <div className="sm:col-span-2"><Field label="הערות פנימיות (האורח לא רואה)"><textarea className="field" rows={2} maxLength={500} value={edit.draft.admin_notes} onChange={(e) => set('admin_notes', e.target.value)} /></Field></div>
             {current && (

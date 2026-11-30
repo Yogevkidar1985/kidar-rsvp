@@ -168,3 +168,17 @@ describe('duplicate detection', () => {
     expect(duplicateIds(findDuplicates(list)).size).toBe(2);
   });
 });
+
+import { PREFS as P3, splitPrefs as split3, joinPrefs as join3 } from '../src/lib/prefs';
+describe('guest preferences', () => {
+  it('the hosts\' form offers exactly what the invitation offers', () => { expect(P3).toEqual(['כשרות (מחפוד)', 'צמחוני', 'כיסא תינוק', 'נגישות']); });
+  it('text typed by hand is recognised as the same choice', () => {
+    expect(split3('כשרות מחפוד')).toEqual({ picked: ['כשרות (מחפוד)'], other: '' });
+    expect(split3('צמחוני, אלרגיה לבוטנים, כיסא תינוק')).toEqual({ picked: ['צמחוני', 'כיסא תינוק'], other: 'אלרגיה לבוטנים' });
+    expect(split3(null)).toEqual({ picked: [], other: '' });
+  });
+  it('is stored as one text, the choices first and in a fixed order', () => {
+    expect(join3(['נגישות', 'צמחוני'], ' ללא גלוטן ')).toBe('צמחוני, נגישות, ללא גלוטן');
+    expect(join3([], '')).toBe('');
+  });
+});

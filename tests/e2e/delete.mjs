@@ -76,6 +76,23 @@ try {
     await tapMode('כרטיסים');
     check('"cards" brings the full cards back', (await p.locator('[data-testid=guests-cards] > li.gcard').count()) === 5);
   }
+  // ---- preferences in the family's form: the same choices the invitation offers ----
+  {
+    await sql(`update guests set preferences = 'כשרות מחפוד' where family_name = 'משפחת אלון'`); await p.reload({ waitUntil: 'networkidle' }); await sleep(700);
+    await js(p.locator('[data-testid=guests-cards] > li', { hasText: 'משפחת אלון' }).getByRole('button', { name: 'עריכה' })); await sleep(600);
+    const f = p.locator('[data-testid=prefs-field]');
+    check('the form shows the choice already made, even when it was typed by hand', (await f.locator('summary').innerText()).includes('כשרות (מחפוד)'));
+    await js(f.locator('summary')); await sleep(300);
+    const opts = await f.locator('.prefdd__list label').allInnerTexts();
+    check('the list holds every preference the invitation offers', opts.map((o) => o.trim()).join('|') === 'כשרות (מחפוד)|צמחוני|כיסא תינוק|נגישות' && await f.locator('.prefdd__list label').first().locator('input').isChecked(), opts.join('|'));
+    await js(f.locator('.prefdd__list label', { hasText: 'צמחוני' }).locator('input')); await js(f.locator('.prefdd__list label', { hasText: 'נגישות' }).locator('input'));
+    await f.locator('[data-testid=prefs-other]').fill('ללא גלוטן בכלל'); await sleep(200);
+    await p.screenshot({ path: path.join(out, 'prefs.png') });
+    await js(p.locator('[role=dialog] button', { hasText: 'שמירת השינויים' })); await sleep(1500);
+    const saved = (await sql(`select preferences from guests where family_name = 'משפחת אלון'`))[0].preferences;
+    check('several can be ticked, with a free line beside them, and it is saved as one text', saved === 'כשרות (מחפוד), צמחוני, נגישות, ללא גלוטן בכלל', saved);
+    check('the card then shows each as its own tag', (await p.locator('[data-testid=guests-cards] > li', { hasText: 'משפחת אלון' }).locator('.is-pref').count()) === 4);
+  }
   check('the page fits the phone, no errors', (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)) && !errs.length, errs.join('|'));
   await p.locator('[data-testid=guests-cards] > li').first().screenshot({ path: path.join(out, 'delete-card.png') });
   await ctx.close();

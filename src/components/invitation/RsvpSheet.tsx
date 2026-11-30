@@ -1,4 +1,5 @@
 'use client';
+import { PREFS, joinPrefs, splitPrefs } from '@/lib/prefs';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import type { GuestStatus, PublicGuest } from '@/lib/types';
@@ -27,13 +28,6 @@ const THANKS: Record<Answer, [string, string]> = {
   maybe: ['תודה, רשמנו שאתם עדיין לא בטוחים', 'נשמח לתשובה סופית כשתדעו. אפשר לעדכן מאותו קישור.'],
   declined: ['תודה שעדכנתם', 'חבל שלא תוכלו להגיע. אם משהו ישתנה, אפשר לעדכן מאותו קישור.'],
 };
-
-/** The preferences most guests have, kashrut first. */
-const PREFS = ['כשרות (מחפוד)', 'צמחוני', 'כיסא תינוק', 'נגישות'];
-function splitPrefs(text: string | null | undefined) {
-  const parts = (text ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  return { picked: PREFS.filter((p) => parts.includes(p)), other: parts.filter((p) => !PREFS.includes(p)).join(', ') };
-}
 
 function Stepper({ label, hint, value, set, max }: { label: string; hint?: string; value: number; set: (n: number) => void; max: number }) {
   return (
@@ -67,7 +61,7 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
   // preferences: the common ones are one tap each, anything else is typed. Both end up in the one text the owners read.
   const [picked, setPicked] = useState<string[]>(() => splitPrefs(guest?.preferences ?? '').picked);
   const [other, setOther] = useState(() => splitPrefs(guest?.preferences ?? '').other);
-  const preferences = [...PREFS.filter((p) => picked.includes(p)), other.trim()].filter(Boolean).join(', ');
+  const preferences = joinPrefs(picked, other);
   const togglePref = (p: string) => setPicked((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]));
   const [notes, setNotes] = useState(guest?.notes ?? '');
   const [busy, setBusy] = useState(false);

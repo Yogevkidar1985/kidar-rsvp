@@ -68,7 +68,7 @@ try {
       await p.locator('[data-testid=guests-table] tr', { hasText: 'משפחת לוי' }).getByRole('button', { name: 'עריכה' }).click();
       await p.locator('[data-testid=profile-times]').waitFor();
       check('the profile shows when the family registered and how', /נרשם: .*\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/.test((await p.locator('[data-testid=profile-times]').innerText()).replace(/\s+/g, ' ')));
-      await p.locator('label', { hasText: 'העדפות מיוחדות' }).locator('input').fill('כשרות (מחפוד)');
+      await p.locator('[data-testid=prefs-open]').click(); await p.locator('.prefdd__list label', { hasText: 'כשרות (מחפוד)' }).locator('input').check(); // the same choices the invitation offers
       await p.locator('label', { hasText: 'הערה מהאורח' }).locator('input').fill('יגיעו באיחור');
       await p.getByRole('button', { name: 'שמירת השינויים' }).click(); await sleep(900);
       const after = (await sql(`select created_at, updated_at, preferences, notes from guests where id = $1`, [c1.id]))[0];
