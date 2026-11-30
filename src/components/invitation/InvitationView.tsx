@@ -461,7 +461,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
       <div className={`inv-col${anim ? ' inv-load' : ''}`}>
         {d.fall.enabled && origin.height > 0 && (
           <Particles mode="fall" kind={d.fall.kind} count={d.fall.count} colors={d.fall.colors} speed={d.fall.speed}
-            intensity={d.fall.intensity} size={d.fall.size} thick={d.fall.thick} duration={d.fall.duration} originY={origin.top}
+            intensity={d.fall.intensity} size={d.fall.size} thick={d.fall.thick} duration={d.fall.duration} originY={gala && data.hero_url ? origin.top + origin.height * 0.78 : origin.top}
             style={{ position: 'absolute', top: 0, insetInline: 0, width: '100%', height: origin.top + origin.height + 300, zIndex: 5 }} />
         )}
 

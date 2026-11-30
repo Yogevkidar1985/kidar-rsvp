@@ -1333,8 +1333,8 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .inv--dark .way__facts svg { color: var(--inv-accent); }
 .inv--dark .way__eyebrow { color: var(--inv-accent); }
 /* the author's portrait: the face stays clear, the frame is gold */
-.inv-hero--gala img { filter: contrast(1.04) saturate(1.02); }
-.inv-hero--gala.full::before { background: radial-gradient(120% 85% at 50% 30%, transparent 60%, rgb(5 11 22 / .5) 100%), linear-gradient(to top, var(--inv-surface) 0%, transparent 26%); }
+.inv-hero--gala img { filter: brightness(1.1) contrast(1.08) saturate(1.04) !important; }
+.inv-hero--gala.full::before { background: radial-gradient(130% 95% at 50% 32%, transparent 72%, rgb(5 11 22 / .35) 100%), linear-gradient(to top, var(--inv-surface) 0%, transparent 22%); }
 
 /* ---------- the road that led here: chapters on a gold rail ---------- */
 .inv-journey-title { margin: calc(var(--inv-gap) * 1.2) 0 4px; font-weight: 700; font-size: calc(26px * var(--inv-scale, 1)); line-height: 1.2; color: var(--inv-ink); }
@@ -1391,4 +1391,4 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 }
 
 /* the portrait: a little air above the head, its edges melting into the night */
-.inv-hero--gala .inv-drift img { -webkit-mask: radial-gradient(54% 64% at 50% 50%, #000 62%, transparent 100%); mask: radial-gradient(54% 64% at 50% 50%, #000 62%, transparent 100%); }
+.inv-hero--gala .inv-drift img { -webkit-mask: radial-gradient(56% 66% at 50% 50%, #000 76%, transparent 100%); mask: radial-gradient(56% 66% at 50% 50%, #000 76%, transparent 100%); }
