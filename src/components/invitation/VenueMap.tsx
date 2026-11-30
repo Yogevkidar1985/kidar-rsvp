@@ -12,10 +12,12 @@ type Props = { lat: number; lng: number; label: string; sublabel?: string; zoom?
   /** false: a still picture of the map inside a scrolling page, so a finger moving down the page never drags the map instead */
   interactive?: boolean;
   /** a dark invitation: a night map (CARTO's dark layer, light roads on black, tinted to the palette) */
-  dark?: boolean };
+  dark?: boolean;
+  /** a gala: a warm ivory map (OpenStreetMap toned to cream in CSS) under a gold pin */
+  cream?: boolean };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, onPick, interactive = true, dark = false }: Props) {
+export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, onPick, interactive = true, dark = false, cream = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -30,7 +32,7 @@ export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, on
         dragging: interactive, touchZoom: interactive, doubleClickZoom: interactive, boxZoom: interactive, keyboard: interactive });
       // OpenStreetMap's own tiles need no key. The stylesheet drains their colour to the pale layer the design calls for.
       const osm = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
-      if (dark) {
+      if (dark && !cream) {
         // Esri's dark grey canvas (no key): light roads on a dark ground, names in a second, transparent layer
         const esri = (n: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
         L.tileLayer(esri('World_Dark_Gray_Base'), { maxZoom: 16, maxNativeZoom: 16, attribution: `Esri, HERE, Garmin, ${osm}` }).addTo(map);
@@ -62,8 +64,8 @@ export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, on
       cleanup = () => { timers.forEach(clearTimeout); ro.disconnect(); seen?.disconnect(); map.remove(); };
     })();
     return () => { dead = true; cleanup(); };
-  }, [lat, lng, label, sublabel, zoom, interactive, dark]);
+  }, [lat, lng, label, sublabel, zoom, interactive, dark, cream]);
 
   // the map lays its tiles out left to right; the plate above the pin declares its own direction
-  return <div ref={box} className={`venue-map${dark ? ' is-night' : ''}`} role="img" aria-label={`מפה: ${label}${sublabel ? `, ${sublabel}` : ''}`} dir="ltr" data-testid="venue-map" />;
+  return <div ref={box} className={`venue-map${cream ? ' is-cream' : dark ? ' is-night' : ''}`} role="img" aria-label={`מפה: ${label}${sublabel ? `, ${sublabel}` : ''}`} dir="ltr" data-testid="venue-map" />;
 }

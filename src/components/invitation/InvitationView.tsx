@@ -574,7 +574,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
                   <div className="way__map" ref={wayRef}>
                     {wayOn
                       ? d.geo
-                        ? <VenueMap dark={dark} interactive={false} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} />
+                        ? <VenueMap dark={dark && !gala} cream={gala} interactive={false} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} />
                         : <iframe title={`מפה: ${place}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" tabIndex={-1} />
                       : <span className="way__skeleton" aria-hidden="true" />}
                     <button type="button" className="way__open" data-testid="map-open" onClick={() => !preview && setSheet('map')} aria-label="פתיחת המפה המלאה"><span><Icon name="map" size={16} />מפה מלאה</span></button>
@@ -660,7 +660,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
           {place && <p className="sheet-sub">{place}</p>}
           <div className="inv-map">
             {d.geo
-              ? <VenueMap dark={dark} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} sublabel={data.address ?? ''} />
+              ? <VenueMap dark={dark && !gala} cream={gala} lat={d.geo.lat} lng={d.geo.lng} label={data.venue_name || data.name} sublabel={data.address ?? ''} />
               : <iframe title={`מפה: ${place}`} src={mapSrc} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />}
           </div>
           <div className="inv-choices">
