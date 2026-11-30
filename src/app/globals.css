@@ -1516,9 +1516,11 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .who__n { min-width: 32px; text-align: center; font-size: 18px; }
 
 /* a gala's map: warm ivory streets, the gold pin and the navy plate on top */
-.venue-map.is-cream { background: #f3ecdc; }
-.inv--dark .venue-map.is-cream .leaflet-tile-pane, .venue-map.is-cream .leaflet-tile-pane { filter: grayscale(1) sepia(.42) saturate(1.1) contrast(1.12) brightness(1.03); }
+.venue-map.is-cream { background: #faf7f0; }
+.inv--dark .venue-map.is-cream .leaflet-tile-pane, .venue-map.is-cream .leaflet-tile-pane { filter: grayscale(1) sepia(.16) contrast(1.1) brightness(1.1); }
 .inv--dark .venue-map.is-cream .leaflet-control-attribution { background: rgb(243 236 220 / .85); color: #6b5d45; }
 .inv--dark .venue-map.is-cream .leaflet-control-attribution a { color: #8E6A2B; }
-.inv--dark .way__map:has(.is-cream) { background: #f3ecdc; }
+.inv--dark .way__map:has(.is-cream) { background: #faf7f0; }
 @container (min-width: 960px) { .inv--gala .way { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.way__time { white-space: nowrap; }

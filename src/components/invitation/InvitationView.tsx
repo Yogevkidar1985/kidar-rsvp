@@ -584,7 +584,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
                     <h3 className="sr-only">{data.venue_name || 'מיקום האירוע'}</h3>
                     <ul className="way__facts">
                       {data.address && <li><Icon name="pin" size={17} /><span>{data.address}</span></li>}
-                      {(date || times.length > 0) && <li><Icon name="clock" size={17} /><span>{[data.weekday_label, date?.numeric].filter(Boolean).join(', ')}{times[0] ? <> · <b dir="ltr">{times[0].t}</b></> : null}</span></li>}
+                      {(date || times.length > 0) && <li><Icon name="clock" size={17} /><span>{[data.weekday_label, date?.numeric].filter(Boolean).join(', ')}{times[0] ? <> <span className="way__time">· <b dir="ltr">{times[0].t}</b></span></> : null}</span></li>}
                     </ul>
                     <div className="way__actions">
                       <button type="button" className="inv-btn" onClick={() => !preview && setSheet(waze || gmaps ? 'nav' : 'map')}>נווטו אלינו<Icon name="navigation" size={17} /></button>
