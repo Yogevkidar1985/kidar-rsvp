@@ -593,9 +593,9 @@ export default function InvitationView({ data, token = null, preview = false, ce
               )}
               {(data.directions || data.parking || data.extra_info) && (
                 <dl className="inv-notes">
-                  {data.directions && <div><dt>הוראות הגעה</dt><dd>{data.directions}</dd></div>}
-                  {data.parking && <div><dt>חניה</dt><dd>{data.parking}</dd></div>}
-                  {data.extra_info && <div><dt>כדאי לדעת</dt><dd>{data.extra_info}</dd></div>}
+                  {data.directions && <div><span className="inv-notes__ico"><Icon name="compass" size={20} /></span><dt>הוראות הגעה</dt><dd>{data.directions}</dd></div>}
+                  {data.parking && <div><span className="inv-notes__ico"><Icon name="pin" size={20} /></span><dt>חניה</dt><dd>{data.parking}</dd></div>}
+                  {data.extra_info && <div><span className="inv-notes__ico"><Icon name="chat" size={20} /></span><dt>כדאי לדעת</dt><dd>{data.extra_info}</dd></div>}
                 </dl>
               )}
             </Reveal>

@@ -38,6 +38,7 @@ try {
   await p.screenshot({ path: path.join(out, 'book-full.png'), fullPage: true });
   await p.locator('[data-testid=way-card]').scrollIntoViewIfNeeded(); await p.evaluate(() => scrollBy(0, 150)); await sleep(4000);
   await p.locator('[data-testid=way-card]').screenshot({ path: path.join(out, 'book-map.png') });
+  await p.locator('.inv-notes').screenshot({ path: path.join(out, 'book-notes.png') });
   ok(await p.locator('.pm-pin__label').isVisible(), 'the map shows the pin with the place name');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(wide <= 1, 'no sideways scroll');
   await p.locator('button.inv-pick').first().click(); await p.waitForSelector('.sheet form'); await sleep(400);
