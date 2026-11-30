@@ -29,6 +29,27 @@ try {
   ok(await p.locator('canvas.inv-embers').count() === 1, 'gold sparks over the hero');
   await p.screenshot({ path: path.join(out, 'book-top.png') });
   await p.locator('[data-testid=book]').scrollIntoViewIfNeeded(); await sleep(2400);
+  if (ev.hero_url) {
+    const bk = p.locator('.inv-book .bk');
+    await bk.evaluate((el) => el.scrollIntoView({ block: 'center' })); await sleep(2200);
+    ok(await bk.evaluate((el) => el.classList.contains('is-open')), 'the book opens by itself the first time it is seen');
+    await p.screenshot({ path: path.join(out, 'book-open-auto.png') });
+    await sleep(3800);
+    ok(!(await bk.evaluate((el) => el.classList.contains('is-open'))), 'and closes again');
+    const box = await bk.boundingBox();
+    const r0 = await bk.evaluate((el) => getComputedStyle(el.querySelector('.bk__vol')).getPropertyValue('--ry'));
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await sleep(2600);
+    ok(await bk.evaluate((el) => el.classList.contains('is-open')), 'a tap opens the book');
+    await p.screenshot({ path: path.join(out, 'book-open-tap.png') });
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await sleep(1400);
+    // a drag turns it (mouse events stand in for a finger here)
+    await p.dispatchEvent('.inv-book .bk', 'pointerdown', { clientX: box.x + 40, clientY: box.y + 100, pointerId: 1, isPrimary: true });
+    for (let i = 1; i <= 8; i++) { await p.dispatchEvent('.inv-book .bk', 'pointermove', { clientX: box.x + 40 + i * 25, clientY: box.y + 100, pointerId: 1, isPrimary: true }); await sleep(16); }
+    const r1 = await bk.evaluate((el) => getComputedStyle(el.querySelector('.bk__vol')).getPropertyValue('--ry'));
+    await p.screenshot({ path: path.join(out, 'book-turned.png') });
+    await p.dispatchEvent('.inv-book .bk', 'pointerup', { clientX: box.x + 240, clientY: box.y + 100, pointerId: 1, isPrimary: true });
+    ok(Math.abs(parseFloat(r1) - parseFloat(r0)) > 60, `a drag turns the book (${r0} → ${r1})`);
+  }
   for (const li of await p.locator('[data-testid=journey] > li').all()) { await li.scrollIntoViewIfNeeded(); await sleep(500); }
   await p.locator('[data-testid=journey]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await sleep(1600);
   ok(await p.locator('[data-testid=journey] > li.in').count() === 5, 'the journey opens all five chapters as they are reached');

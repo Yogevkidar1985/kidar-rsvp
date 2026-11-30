@@ -75,35 +75,113 @@ export function JourneyIcon({ name, size = 24 }: { name: BookInfo['journey'][num
 }
 
 /**
- * The book as an object: a volume in 3D that turns slowly, a band of light passing over its gold letters.
- * The cover is the real photograph when there is one, otherwise it is set from the title, the author and the publisher.
+ * The book as an object you can hold: a real volume in 3D (cover, spine, page edges, back) that a finger turns left and right,
+ * with momentum. A tap opens the cover and the pages turn one after another down to a dedication; it opens once by itself
+ * the first time it is seen. Without motion (reduced motion) it simply stands, turned a little.
  */
-export function Book3D({ book }: { book: BookInfo }) {
+export function Book3D({ book, when, at, where, interactive = false }: { book: BookInfo; when?: string | null; at?: string | null; where?: string | null; interactive?: boolean }) {
   const cover = safeHttpUrl(book.cover);
+  const box = useRef<HTMLDivElement>(null);
+  const vol = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [hint, setHint] = useState(interactive);
+  const st = useRef({ ry: 24, v: 0, drag: false, x0: 0, ry0: 0, moved: 0, last: 0, idle: 0, t: 0 });
+  useEffect(() => {
+    const el = box.current, v = vol.current; if (!el || !v) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let raf = 0, alive = true, t0 = performance.now();
+    const S = st.current;
+    const tick = (now: number) => {
+      if (!alive) return;
+      const dt = Math.min((now - (S.last || now)) / 1000, 0.05); S.last = now;
+      if (!S.drag) {
+        if (Math.abs(S.v) > 2) { S.ry += S.v * dt; S.v *= Math.pow(0.04, dt); } // momentum after a flick
+        else {
+          S.v = 0;
+          // after a moment of rest it drifts home: a slow sway around a three-quarter view
+          const home = (calm ? 24 : 22 + Math.sin((now - t0) / 1600) * 9);
+          const turns = Math.round((S.ry - home) / 360) * 360;
+          S.ry += (home + turns - S.ry) * Math.min(1, dt * (now - S.idle > 1800 ? 2.2 : 0));
+        }
+      }
+      v.style.setProperty('--ry', `${S.ry}deg`);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    let first = true, timers: number[] = [];
+    const io = typeof IntersectionObserver === 'undefined' || calm || !interactive ? null : new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && first) { first = false; timers = [window.setTimeout(() => setOpen(true), 700), window.setTimeout(() => setOpen(false), 4600)]; }
+    }, { threshold: 0.55 });
+    io?.observe(el);
+    return () => { alive = false; cancelAnimationFrame(raf); io?.disconnect(); timers.forEach(clearTimeout); };
+  }, [interactive]);
+  const down = (e: React.PointerEvent) => {
+    if (!interactive) return; const S = st.current;
+    S.drag = true; S.x0 = e.clientX; S.ry0 = S.ry; S.moved = 0; S.v = 0; S.t = performance.now();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const move = (e: React.PointerEvent) => {
+    const S = st.current; if (!S.drag) return;
+    const dx = e.clientX - S.x0; const now = performance.now(); const prev = S.ry;
+    S.ry = S.ry0 + dx * 0.6; S.moved = Math.max(S.moved, Math.abs(dx));
+    const dt = (now - S.t) / 1000; if (dt > 0) S.v = (S.ry - prev) / dt; S.t = now;
+    if (S.moved > 6) setHint(false);
+  };
+  const up = () => {
+    const S = st.current; if (!S.drag) return; S.drag = false; S.idle = performance.now();
+    S.v = Math.max(-900, Math.min(900, S.v));
+    if (S.moved < 6) { setOpen((o) => !o); setHint(false); }
+  };
+  const pub = book.publisher.replace(/^[^:]*:\s*/, '').split(/[,،]/)[0];
+  const leaves = [0, 1, 2, 3, 4];
   return (
-    <div className="bk" aria-hidden="true">
+    <div className={`bk${open ? ' is-open' : ''}${interactive ? ' is-live' : ''}`} ref={box} aria-hidden={!interactive}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={interactive ? (open ? 'סגירת הספר' : 'פתיחת הספר') : undefined}
+      onKeyDown={(e) => { if (interactive && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpen((o) => !o); } }}>
       <div className="bk__glow" />
-      <div className="bk__vol">
-        <div className="bk__face bk__back" />
+      <div className="bk__vol" ref={vol}>
+        <div className="bk__face bk__back">
+          <div className="bk__backset"><span className="bk__rule" /><b>{book.title}</b>{book.subtitle && <span>{book.subtitle}</span>}<span className="bk__rule" /><small>{pub}</small></div>
+        </div>
         <div className="bk__face bk__pages" />
-        <div className="bk__face bk__front">
-          {cover
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={img(cover, 828)} alt="" decoding="async" />
-            : (
-              <div className="bk__set">
-                <span className="bk__author">{book.author}</span>
-                <span className="bk__rule" />
-                <strong className="bk__title">{book.title}</strong>
-                {book.subtitle && <span className="bk__sub">{book.subtitle}</span>}
-                <span className="bk__mark"><JourneyIcon name="book" size={22} /></span>
-                {book.publisher && <span className="bk__pub">{book.publisher.replace(/^[^:]*:\s*/, '').split(/[,،]/)[0]}</span>}
-              </div>
-            )}
-          <i className="bk__shine" />
+        <div className="bk__face bk__spine"><span>{book.author}</span><b>{book.title}</b></div>
+        {/* the first page under the cover: the evening itself, like an invitation slipped into the book */}
+        <div className="bk__face bk__first">
+          <div className="bk__ded">
+            <span className="bk__dedk">הנכם מוזמנים</span>
+            <b>ערב ההשקה</b>
+            <span className="bk__rule" />
+            {when && <p>{when}</p>}
+            {at && <p className="bk__at" dir="ltr">{at}</p>}
+            {where && <small>{where}</small>}
+          </div>
+        </div>
+        {leaves.map((i) => <div key={i} className="bk__leaf" style={{ '--i': i } as React.CSSProperties}><i className="bk__leafa" /><i className="bk__leafb" /></div>)}
+        <div className="bk__cover">
+          <div className="bk__face bk__front">
+            {cover
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={img(cover, 828)} alt="" decoding="async" draggable={false} />
+              : (
+                <div className="bk__set">
+                  <span className="bk__author">{book.author}</span>
+                  <span className="bk__rule" />
+                  <strong className="bk__title">{book.title}</strong>
+                  {book.subtitle && <span className="bk__sub">{book.subtitle}</span>}
+                  <span className="bk__mark"><JourneyIcon name="book" size={22} /></span>
+                  {pub && <span className="bk__pub">{pub}</span>}
+                </div>
+              )}
+            <i className="bk__shine" />
+          </div>
+          <div className="bk__face bk__inside"><span className="bk__exlibris">{book.title}</span></div>
         </div>
       </div>
       <div className="bk__shadow" />
+      {interactive && <span className={`bk__hint${hint ? '' : ' is-gone'}`} aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2c-2.2 0-3.6-.9-4.9-2.4L4.5 16.3a1.6 1.6 0 0 1 2.3-2.2L8 15.3" /></svg>
+        גררו לסיבוב · הקישו לפתיחה</span>}
     </div>
   );
 }

@@ -348,6 +348,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const openRsvp = (a: Answer | null) => { if (preview) return; track('rsvp_start'); setPick(a); setSheet('rsvp'); };
 
   const date = dateParts(data.event_date);
+  const bookWhen = [data.weekday_label, date?.numeric].filter(Boolean).join(', ');
   const place = [data.venue_name, data.address].filter(Boolean).join(', ');
   const logo = safeHttpUrl(d.venueLogo);
   const wordmark = safeHttpUrl(d.venueWordmark);
@@ -476,7 +477,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
               {pos.overlay > 0 && <div className="inv-veil" style={{ opacity: pos.overlay }} />}
             </div>
           ) : (
-            book ? <div className="inv-stage"><Book3D book={book} /></div>
+            book ? <div className="inv-stage"><Book3D book={book} when={bookWhen} at={data.reception_time} where={data.venue_name} interactive={!preview} /></div>
               : <div className="inv-hero-empty">{preview ? 'כאן תופיע התמונה הראשית. מעלים אותה בלשונית "תמונות".' : ''}</div>
           )}
           {gala && <><i className="inv-rays" aria-hidden="true" />{!calm && <Embers className="inv-embers" />}</>}
@@ -512,7 +513,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
           {book && (
             <section className="inv-sec inv-book" data-testid="book">
               <Reveal on={anim}>
-                {hero && <Book3D book={book} />}
+                {hero && <Book3D book={book} when={bookWhen} at={data.reception_time} where={data.venue_name} interactive />}
                 <span className="inv-eyebrow">הספר</span>
                 <h2 className="inv-book__title inv-gold">{book.title}</h2>
                 {book.subtitle && <p className="inv-book__sub">{book.subtitle}</p>}
