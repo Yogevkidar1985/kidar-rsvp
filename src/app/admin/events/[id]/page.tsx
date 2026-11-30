@@ -1,4 +1,5 @@
 'use client';
+import { tallyPrefs } from '@/lib/prefs';
 import { shortLink } from '@/lib/templates';
 import { resolveDesign } from '@/lib/defaults';
 import { useEffect, useMemo, useState } from 'react';
@@ -102,11 +103,9 @@ export default function Overview() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => { setNow(new Date()); }, [stamp]);
   const days = now && start ? Math.ceil((new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000) : null;
-  const prefs = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const g of guests) if (g.status === 'attending' || g.status === 'maybe') for (const x of (g.preferences ?? '').split(',').map((t) => t.trim()).filter(Boolean)) m.set(x, (m.get(x) ?? 0) + 1);
-    return [...m].sort((a, b) => b[1] - a[1]);
-  }, [guests]);
+  // only what the hosts can act on: blessings and greetings written in the field are left out of the count
+  const prefTally = useMemo(() => tallyPrefs(guests.filter((g) => g.status === 'attending' || g.status === 'maybe').map((g) => g.preferences)), [guests]);
+  const prefs = prefTally.list;
   const when = [start ? fmtWhen(start) : '', event.venue_name].filter(Boolean).join(' · ');
   const stampText = now ? now.toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   const one = (n: number, single: string, many: string) => (n === 1 ? single : `${n} ${many}`);
@@ -227,7 +226,7 @@ export default function Overview() {
             <div><dt>לא מגיעים</dt><dd>{s.declinedFamilies}<small>{s.declinedFamilies === 1 ? 'משפחה' : 'משפחות'}</small></dd></div>
             <div><dt>טרם השיבו{s.pendingFamilies > 0 && <small>{s.pendingPeople} מוזמנים</small>}</dt><dd>{s.pendingFamilies}<small>{s.pendingFamilies === 1 ? 'משפחה' : 'משפחות'}</small></dd></div>
           </dl>
-          {prefs.length > 0 && <div><span className="ov-meta">בקשות מיוחדות</span><ul className="ov-chips">{prefs.map(([k, n]) => <li key={k}>{k}<b>{n}</b></li>)}</ul></div>}
+          {prefs.length > 0 && <div><span className="ov-meta">בקשות מיוחדות</span><ul className="ov-chips">{prefs.map(([k, n]) => <li key={k}>{k}<b>{n}</b></li>)}</ul>{prefTally.other > 0 && <a className="ov-prefnote" href={`/admin/events/${event.id}/guests`}>{prefTally.other === 1 ? 'הערה כללית אחת' : `${prefTally.other} הערות כלליות`} (ברכות וכדומה) לא נספרו, והן שמורות בכרטיס של כל אורח</a>}</div>}
           <pre className="sr-only" aria-hidden="true">{report}</pre>
           <div className="ov-btns">
             <button type="button" className="btn" data-testid="report-copy" onClick={() => navigator.clipboard.writeText(report).then(() => toast('הדוח הועתק'), () => toast('לא הצלחנו להעתיק', true))}><Icon name="copy" size={16} />העתקת הדוח</button>
