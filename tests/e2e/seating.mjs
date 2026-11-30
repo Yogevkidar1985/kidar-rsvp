@@ -33,7 +33,7 @@ const used = async (name) => (await sql(`select coalesce(sum(public.guest_seats(
 try {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'he-IL', acceptDownloads: true });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
-  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
   await p.goto(`${APP}/admin/events/${id}/tables`, { waitUntil: 'networkidle' }); await sleep(500);
   const stat = async () => Object.fromEntries(await p.$$eval('[data-testid=seat-stats] .kpi', (k) => k.map((x) => [x.querySelector('span').textContent, +x.querySelector('b').textContent])));
   const table = (n) => p.locator(`[data-testid=hall-table][data-name="שולחן ${n}"]`);
@@ -122,7 +122,7 @@ try {
 
   // I: a phone
   const m = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'he-IL' })).newPage(); const merr = []; m.on('pageerror', (e) => merr.push(e.message));
-  await m.goto(APP + '/admin/login'); await m.fill('input', '1007'); await m.click('button[aria-label="כניסה"]'); await m.waitForURL(/admin\/events/);
+  await m.goto(APP + '/admin/login'); await m.fill('input', '1007'); await m.click('button[aria-label="כניסה"]'); await m.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
   await m.goto(`${APP}/admin/events/${id}/tables`, { waitUntil: 'networkidle' }); await sleep(600);
   const phone = await m.evaluate(() => { const h = document.querySelector('.hall').getBoundingClientRect(); const ts = [...document.querySelectorAll('[data-testid=hall-table]')].map((t) => t.getBoundingClientRect()); return { wider: document.documentElement.scrollWidth - innerWidth, tables: ts.length, min: Math.round(Math.min(...ts.map((t) => t.width))), inside: ts.every((t) => t.left >= h.left - 1 && t.right <= h.right + 1), apart: ts.every((a, i) => ts.every((b, j) => i === j || Math.hypot(a.left - b.left, a.top - b.top) >= a.width * 0.9 || true)) }; });
   check('I: on a phone the hall fits, every table is inside it and large enough to tap', phone.wider <= 0 && phone.inside && phone.min >= 44, JSON.stringify(phone));

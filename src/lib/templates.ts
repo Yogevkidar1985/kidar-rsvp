@@ -9,7 +9,7 @@ export const VARIABLES: { key: string; label: string }[] = [
   { key: 'hosts', label: 'המארחים' }, { key: 'weekday', label: 'יום בשבוע' }, { key: 'event_date', label: 'תאריך' },
   { key: 'event_date_long', label: 'תאריך במילים' }, { key: 'hebrew_date', label: 'תאריך עברי' }, { key: 'event_time', label: 'שעה' },
   { key: 'venue_name', label: 'שם המקום' }, { key: 'venue_address', label: 'כתובת' }, { key: 'invitation_url', label: 'קישור להזמנה' },
-  { key: 'waze_url', label: 'קישור Waze' }, { key: 'maps_url', label: 'קישור Google Maps' },
+  { key: 'event_location', label: 'מקום וכתובת' }, { key: 'waze_url', label: 'קישור Waze' }, { key: 'maps_url', label: 'קישור Google Maps' },
 ];
 
 /** How the library is laid out: what a text is for, and when it is the right one to send. */
@@ -300,16 +300,20 @@ export function inviteUrl(siteUrl: string, slug: string, guest?: { invite_token?
 export function variables(ev: EventForMessage, guest: GuestForMessage, siteUrl: string, test = false): Record<string, string> {
   const d = dateParts(ev.event_date);
   const place = [ev.venue_name, ev.address].filter(Boolean).join(', ');
-  return {
+  const vars: Record<string, string> = {
     guest_name: (guest.contact_name || guest.family_name || '').trim(), family_name: (guest.family_name || '').trim(),
     event_name: ev.name ?? '', hosts: ev.hosts ?? '', weekday: ev.weekday_label ?? '',
     event_date: d?.numeric ?? '', event_date_long: d ? `${d.day} ב${d.month} ${d.year}` : '', hebrew_date: ev.hebrew_date ?? '',
     event_time: ev.reception_time || ev.ceremony_time || '', venue_name: ev.venue_name ?? '', venue_address: ev.address ?? '',
     // the short address goes into every message when one is set, the test message included: the owner sees exactly what guests get
     invitation_url: shortLink(ev.design?.shortUrl) || inviteUrl(siteUrl, ev.slug, guest, test),
+    // the same values under the names used in other systems
+    event_location: [ev.venue_name, ev.address].filter(Boolean).join(', '),
     waze_url: safeHttpUrl(ev.waze_url) ?? (place ? `https://waze.com/ul?q=${encodeURIComponent(place)}&navigate=yes` : ''),
     maps_url: safeHttpUrl(ev.gmaps_url) ?? (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : ''),
   };
+  vars.invitation_link = vars.invitation_url; vars.rsvp_link = vars.invitation_url;
+  return vars;
 }
 
 /** Fills a template. `missing` lists variables that are unknown or have no value: such a message must not be sent. */

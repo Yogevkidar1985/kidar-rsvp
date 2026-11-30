@@ -102,11 +102,20 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
     el.addEventListener('focusin', show);
     return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); el.removeEventListener('focusin', show); };
   }, []);
-  /** Enter on the keyboard goes to the next field, and closes the keyboard on the last one. It never sends the form by surprise. */
+  /**
+   * Enter goes to the next field. On the last field: a computer sends the form, as people expect there;
+   * a phone only closes the keyboard, so a slip of the thumb never sends half an answer.
+   */
+  const formRef = useRef<HTMLFormElement>(null);
   const enter = (next?: () => void) => (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     e.preventDefault();
-    if (next) next(); else (e.target as HTMLInputElement).blur();
+    if (next) { next(); return; }
+    const desktop = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    const f = formRef.current;
+    if (!desktop || !f) { (e.target as HTMLInputElement).blur(); return; }
+    if (typeof f.requestSubmit === 'function') f.requestSubmit();
+    else f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); // browsers before 2022
   };
 
   const seatCap = guest?.allocated_seats ?? null;
@@ -119,6 +128,7 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // a second press while the first is on its way sends nothing more
     setError('');
     const found: typeof bad = {};
     if (!status) found.status = 'נא לבחור אם אתם מגיעים.';
@@ -136,11 +146,13 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
     if (test) { setDone(status); onSaved({ status, adults, children, babies }); return; }
     setBusy(true);
     try {
-      const res = await fetch('/api/rsvp', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, token: token ?? ownKey(), name, phone: phone.trim(), status, adults, children, babies, notes, preferences }),
-      });
-      const json = await res.json().catch(() => null);
+      const payload = JSON.stringify({ slug, token: token ?? ownKey(), name, phone: phone.trim(), status, adults, children, babies, notes, preferences });
+      // a dropped connection, or a page from the network in place of an answer, is tried once more before the guest is told
+      const once = () => fetch('/api/rsvp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, cache: 'no-store', credentials: 'same-origin' })
+        .then(async (r) => ({ r, json: await r.json().catch(() => null) as any }), () => ({ r: null as Response | null, json: null as any }));
+      let { r: res, json } = await once();
+      if (!json) { await new Promise((ok) => setTimeout(ok, 1500)); ({ r: res, json } = await once()); }
+      if (!res || !json) { setError('לא הצלחנו להתחבר כדי לשמור את התשובה. בדקו את החיבור לאינטרנט ונסו שוב, או פתחו את ההזמנה מהטלפון.'); return; }
       if (!res.ok || !json?.ok) {
         if (json?.code === 'INVALID_PHONE') { setBad({ phone: json.message }); phoneRef.current?.focus(); return; }
         if (json?.code === 'INVALID_LINK' && !token && ownKey()) { try { localStorage.removeItem(`${key}:own`); } catch { /* ignore */ } }
@@ -173,7 +185,7 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
             </div>
           </div>
         ) : (
-          <form onSubmit={submit} noValidate>
+          <form ref={formRef} onSubmit={submit} noValidate>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 12 }}>
               <div>
                 <h2 className="sheet-title">{answered ? 'עדכון אישור ההגעה' : 'אישור הגעה'}</h2>

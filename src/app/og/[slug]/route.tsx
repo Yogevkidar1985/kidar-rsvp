@@ -32,6 +32,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const ev = data as PublicInvitation | null;
   if (!ev) return new Response(null, { status: 404 });
 
+  if ((ev.design as { deletedAt?: string | null } | null)?.deletedAt) return new Response(null, { status: 404 }); // in the bin: no picture either
   const d = resolveDesign(ev.design);
   const c = d.colors;
   const date = dateParts(ev.event_date);

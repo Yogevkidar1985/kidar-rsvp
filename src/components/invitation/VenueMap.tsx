@@ -1,4 +1,5 @@
 'use client';
+import { watchSize } from '@/lib/compat';
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
 
@@ -50,8 +51,7 @@ export default function VenueMap({ lat, lng, label, sublabel = '', zoom = 16, on
       if (seen) seen.observe(box.current); else drop();
       map.on('click', (e) => { if (pick.current) { marker.setLatLng(e.latlng); pick.current(e.latlng.lat, e.latlng.lng); } });
       // an in-app browser resizes its window in the first seconds, and a sheet slides in: measure again once things settle
-      const ro = new ResizeObserver(() => map.invalidateSize());
-      ro.observe(box.current);
+      const ro = { disconnect: watchSize(box.current, () => map.invalidateSize()) };
       cleanup = () => { timers.forEach(clearTimeout); ro.disconnect(); seen?.disconnect(); map.remove(); };
     })();
     return () => { dead = true; cleanup(); };

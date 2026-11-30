@@ -1,4 +1,5 @@
 'use client';
+import { uid } from '@/lib/compat';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useEvent } from '@/components/admin/EventContext';
@@ -346,7 +347,7 @@ export default function EditorPage() {
       const one = async (f: File, sort: number) => {
         if (f.size > 25 * 1024 * 1024) { toast('הקובץ גדול מדי (עד 25MB).', true); return; }
         const blob = await shrink(f);
-        const path = `${event.id}/${kind}-${crypto.randomUUID()}.jpg`;
+        const path = `${event.id}/${kind}-${uid()}.jpg`;
         const up = await db.storage.from('event-media').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
         if (up.error) { toast('ההעלאה נכשלה. נסו קובץ JPG או PNG.', true); return; }
         const url = db.storage.from('event-media').getPublicUrl(path).data.publicUrl;
@@ -375,7 +376,7 @@ export default function EditorPage() {
     if (f.size > 3 * 1024 * 1024) return toast('הקובץ גדול מדי (עד 3MB).', true);
     setUploading(true);
     try {
-      const path = `${event.id}/${key === 'venueLogo' ? 'logo' : 'wordmark'}-${crypto.randomUUID()}.${f.type.split('/')[1].replace('jpeg', 'jpg')}`;
+      const path = `${event.id}/${key === 'venueLogo' ? 'logo' : 'wordmark'}-${uid()}.${f.type.split('/')[1].replace('jpeg', 'jpg')}`;
       const up = await db.storage.from('event-media').upload(path, f, { contentType: f.type, cacheControl: '31536000' });
       if (up.error) return toast('ההעלאה נכשלה. נסו שוב.', true);
       setDesign({ [key]: db.storage.from('event-media').getPublicUrl(path).data.publicUrl });

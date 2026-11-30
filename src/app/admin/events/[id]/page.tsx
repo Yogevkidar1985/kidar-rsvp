@@ -237,6 +237,8 @@ export default function Overview() {
         </section>
       </div>
 
+      <div className="ov-grid"><EventStats eventId={event.id} stamp={stamp} /></div>
+
       {next && missing === 0 && (
         <div className="card ov-card ov-next">
           <p className="text-sm"><b className="font-semibold">הצעד הבא: </b>{next.text}</p>
@@ -326,5 +328,59 @@ function Bar({ label, value, max, color }: { label: string; value: number; max: 
       <div className="mb-1 flex justify-between"><span className="text-muted">{label}</span><b className="font-semibold tabular-nums">{value}</b></div>
       <div className="h-2 rounded-full bg-paper"><div className="h-full rounded-full" style={{ width: `${(value / max) * 100}%`, background: color }} /></div>
     </div>
+  );
+}
+
+/** The event's own numbers over time: answers per day, and what WhatsApp did. Everything here is read for this event only. */
+function EventStats({ eventId, stamp }: { eventId: string; stamp: string }) {
+  const [rows, setRows] = useState<{ created_at: string; status: string }[] | null>(null);
+  const [wa, setWa] = useState<{ sent: number; failed: number; pending: number } | null>(null);
+  const [range, setRange] = useState<7 | 30 | 0>(30);
+  useEffect(() => {
+    const db = supabaseBrowser();
+    db.from('rsvp_responses').select('created_at,status').eq('event_id', eventId).order('created_at').limit(10000)
+      .then(({ data }: { data: { created_at: string; status: string }[] | null }) => setRows(data ?? []));
+    const n = (st: string[]) => db.from('messages').select('id', { count: 'exact', head: true }).eq('event_id', eventId).in('status', st);
+    Promise.all([n(['sent']), n(['failed']), n(['pending', 'sending'])])
+      .then(([a, b, c]) => setWa(a.error ? null : { sent: a.count ?? 0, failed: b.count ?? 0, pending: c.count ?? 0 }));
+  }, [eventId, stamp]);
+  const days = useMemo(() => {
+    if (!rows) return [];
+    const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(d);
+    const first = rows.length ? new Date(rows[0].created_at) : new Date();
+    const from = range ? new Date(Date.now() - (range - 1) * 86400000) : first;
+    const out: { day: string; attending: number; maybe: number; declined: number }[] = [];
+    for (let t = new Date(key(from) + 'T12:00:00Z'); key(t) <= key(new Date()); t = new Date(t.getTime() + 86400000)) out.push({ day: key(t), attending: 0, maybe: 0, declined: 0 });
+    const at = new Map(out.map((d, i) => [d.day, i]));
+    for (const r of rows) { const i = at.get(key(new Date(r.created_at))); if (i !== undefined && (r.status === 'attending' || r.status === 'maybe' || r.status === 'declined')) out[i][r.status]++; }
+    return out.slice(-90);
+  }, [rows, range]);
+  const top = Math.max(1, ...days.map((d) => d.attending + d.maybe + d.declined));
+  const inRange = days.reduce((n, d) => n + d.attending + d.maybe + d.declined, 0);
+  return (
+    <section className="card ov-card ov-wide" id="stats" data-testid="event-stats">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="ov-h">תשובות לאורך זמן</h2>
+        <div className="gmodes !w-auto" role="group" aria-label="טווח">{([[7, '7 ימים'], [30, '30 ימים'], [0, 'הכול']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+      </div>
+      {!rows ? <div className="skeleton h-28" /> : !inRange ? <p className="ov-sub">עוד אין תשובות בטווח הזה. כל אישור, עדכון וסירוב יופיע כאן לפי היום שבו נשלח.</p> : <>
+        <div className="trend" role="img" aria-label={`${inRange} תשובות בטווח`}>
+          {days.map((d) => { const n = d.attending + d.maybe + d.declined; return (
+            <div key={d.day} className="trend__col" title={`${d.day.split('-').reverse().join('.')}: ${n} תשובות`}>
+              <div className="trend__stack" style={{ height: `${(n / top) * 100}%` }}>
+                {d.declined > 0 && <i style={{ flex: d.declined, background: '#d94a4a' }} />}{d.maybe > 0 && <i style={{ flex: d.maybe, background: '#d99a2b' }} />}{d.attending > 0 && <i style={{ flex: d.attending, background: '#1e9a6c' }} />}
+              </div>
+            </div>
+          ); })}
+        </div>
+        <div className="trend__axis"><span>{days[0]?.day.split('-').reverse().slice(0, 2).join('.')}</span><span>{inRange} תשובות</span><span>היום</span></div>
+      </>}
+      <h3 className="ov-h ov-h--sub">הודעות WhatsApp של האירוע</h3>
+      {wa ? <dl className="ov-rows">
+        <div className={wa.sent ? 'is-free' : ''}><dt>נשלחו<small>התקבלו אצל ספק ה-WhatsApp. אישור מסירה לטלפון עצמו אינו נמדד.</small></dt><dd>{wa.sent}</dd></div>
+        <div className={wa.failed ? 'is-short' : ''}><dt>נכשלו</dt><dd>{wa.failed}</dd></div>
+        <div><dt>ממתינות בתור</dt><dd>{wa.pending}</dd></div>
+      </dl> : <p className="ov-sub">שליחת WhatsApp תהיה זמינה אחרי עדכון מסד הנתונים.</p>}
+    </section>
   );
 }

@@ -39,6 +39,12 @@ export type Design = {
   venueLogo: string | null;
   /** the venue's name as drawn in its logo: shown in place of the typed name, which stays as the text a screen reader reads */
   venueWordmark: string | null;
+  /** what kind of event this is (ברית, חתונה…), free text */
+  eventType: string;
+  /** set when the event was archived: it is then kept for reading only */
+  archivedAt: string | null;
+  /** set when the event was moved to the bin: hidden from the list, restorable, deleted for good only on a second confirmation */
+  deletedAt: string | null;
   /** a short line under the venue's name, such as its town */
   venueNote: string;
   /** every text on the invitation is multiplied by this: one knob for "bigger" */

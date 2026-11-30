@@ -44,7 +44,7 @@ try {
   for (const [tag, vp] of [['wide', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const ctx = await browser.newContext({ viewport: vp, locale: 'he-IL', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'], ...(tag === 'phone' ? { hasTouch: true, isMobile: true } : {}) });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
     await p.goto(`${APP}/admin/events/${id}/guests`, { waitUntil: 'networkidle' }); await sleep(600);
     const kpi = async () => Object.fromEntries(await p.$$eval('[data-testid=guest-kpis] .kpi', (k) => k.map((x) => [x.querySelector('span').textContent, +x.querySelector('b').textContent])));
     const tap = (l) => (tag === 'phone' ? l.tap() : l.click());
@@ -136,7 +136,7 @@ try {
   // the reports
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'he-IL', acceptDownloads: true });
   const p = await ctx.newPage();
-  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
   await p.goto(`${APP}/admin/events/${id}/export`, { waitUntil: 'networkidle' });
   await p.locator('select').first().selectOption('dups'); await sleep(300);
   const [d1] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'הורדת CSV' }).click()]);

@@ -26,7 +26,7 @@ try {
     const ctx = await browser.newContext({ viewport: vp, locale: 'he-IL', deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
     await p.goto(`${APP}/admin/events/${id}/editor`, { waitUntil: 'networkidle' });
     const head = await p.evaluate(() => { const b = [...document.querySelectorAll('.page-title')][0].parentElement.parentElement.querySelectorAll('button'); const tops = new Set([...b].filter((x) => x.offsetParent).map((x) => Math.round(x.getBoundingClientRect().top / 8))); return { rows: tops.size, wider: document.documentElement.scrollWidth - innerWidth }; });
     check(`${tag}: the editor's header buttons sit on one row`, head.rows === 1 && head.wider <= 0, JSON.stringify(head));
@@ -77,7 +77,7 @@ try {
     for (const [tag, opts] of [['mouse', { viewport: { width: 1280, height: 900 } }], ['finger', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
       const ctx = await browser.newContext({ ...opts, locale: 'he-IL' });
       const p = await ctx.newPage();
-      await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+      await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
       await p.goto(`${APP}/admin/events/${id}/editor`, { waitUntil: 'networkidle' });
       await p.getByRole('tab', { name: 'תמונות' }).click();
       if (tag === 'mouse') {
@@ -234,7 +234,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'he-IL' });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
     await p.goto(`${APP}/admin/events/${id}/editor?tab=${encodeURIComponent('גדלים')}`, { waitUntil: 'networkidle' }); await sleep(500);
     const rows = await p.locator('.rng').count();
     check('sizes: a control for the text, each part, the spacing and the confetti', rows >= 12, String(rows));
@@ -288,7 +288,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
     await p.goto(`${APP}/admin/events/${id}/editor`, { waitUntil: 'networkidle' });
     const steps = p.locator('[data-testid=ed-steps]');
     check('guide: six steps, the filled ones marked', await steps.locator('li').count() === 6 && await steps.locator('.is-ok').count() >= 3, await steps.innerText());
@@ -335,7 +335,7 @@ try {
     check('links: an answer through the short personal link is saved on the family', r.status === 200 && (await mock.sql(`select status, adults from guests where id = $1`, [g.id]))[0].status === 'attending', String(r.status));
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL', permissions: ['clipboard-read', 'clipboard-write'] });
     const p = await ctx.newPage(); p.on('dialog', (d) => d.accept());
-    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+    await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
     await p.goto(`${APP}/admin/events/${id}/links`, { waitUntil: 'networkidle' });
     const row = p.locator('[data-testid=link-row]', { hasText: 'משפחת כהן' });
     await row.getByRole('button', { name: 'העתקה' }).click(); await sleep(300);
@@ -366,7 +366,7 @@ try {
   await mock.sql(`alter table campaigns rename to campaigns_off`);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL', permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage();
-  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
   await p.goto(`${APP}/admin/events/${id}/whatsapp`, { waitUntil: 'networkidle' });
   await p.locator('[data-testid=setup-notice]').waitFor();
   await p.getByRole('button', { name: 'העתקת קוד העדכון' }).click(); await sleep(700);

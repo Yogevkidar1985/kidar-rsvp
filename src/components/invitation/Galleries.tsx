@@ -1,4 +1,5 @@
 'use client';
+import { onMedia, watchSize } from '@/lib/compat';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { IMG, cardSet, img } from '@/lib/img';
@@ -24,8 +25,7 @@ function useNarrow(query = '(max-width: 768px)') {
   useEffect(() => {
     const mq = window.matchMedia(query);
     const on = () => setNarrow(mq.matches);
-    on(); mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    on(); return onMedia(mq, on);
   }, [query]);
   return narrow;
 }
@@ -39,7 +39,7 @@ export function StackGallery({ images, onOpen }: Props) {
   useEffect(() => {
     const el = area.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setRoom(e.contentRect.width));
+    const ro = { observe: (x: Element) => { stop = watchSize(x, () => setRoom((x as HTMLElement).clientWidth)); setRoom((x as HTMLElement).clientWidth); }, disconnect: () => stop() }; let stop = () => {};
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

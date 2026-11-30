@@ -18,6 +18,13 @@ export async function POST(req: Request) {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
   const rlKey = createHash('sha256').update(`${process.env.RSVP_HASH_SECRET ?? ''}:${ip}`).digest('hex').slice(0, 32);
 
+  // an archived event, or one in the bin, takes no answers: checked here on the server, whatever the page showed
+  {
+    const { data: ev } = await supabaseAdmin().from('events').select('design').eq('slug', v.slug).maybeSingle();
+    const d = (ev?.design ?? {}) as { deletedAt?: string | null; archivedAt?: string | null };
+    if (d.deletedAt) return NextResponse.json({ ok: false, code: 'NOT_FOUND', message: RSVP_ERRORS.NOT_FOUND }, { status: 422 });
+    if (d.archivedAt) return NextResponse.json({ ok: false, code: 'RSVP_CLOSED', message: RSVP_ERRORS.RSVP_CLOSED }, { status: 422 });
+  }
   let data: any;
   try {
     const res = await supabaseAdmin().rpc('submit_rsvp', {

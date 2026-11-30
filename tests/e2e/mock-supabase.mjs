@@ -35,6 +35,7 @@ export async function startMock(port, root) {
   await db.exec(readFileSync(`${root}/supabase/migrations/0003_links_analytics.sql`, 'utf8'));
   await db.exec(readFileSync(`${root}/supabase/migrations/0004_green_api.sql`, 'utf8'));
   await db.exec(readFileSync(`${root}/supabase/migrations/0005_phone_optional.sql`, 'utf8'));
+  await db.exec(readFileSync(`${root}/supabase/migrations/0006_multi_event.sql`, 'utf8'));
   const files = new Map();
   let chain = Promise.resolve();
   const locked = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
@@ -56,7 +57,7 @@ export async function startMock(port, root) {
   function where(params, start = 1) {
     const cond = [], vals = [];
     for (const [k, v] of params) {
-      if (['select', 'order', 'limit', 'columns', 'on_conflict'].includes(k)) continue;
+      if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue;
       if (v.startsWith('eq.')) { vals.push(v.slice(3)); cond.push(`${ident(k)}::text = $${start + vals.length - 1}`); }
       else if (v === 'is.null') cond.push(`${ident(k)} is null`);
       else if (v.startsWith('in.(') && v.endsWith(')')) { vals.push(v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, ''))); cond.push(`${ident(k)}::text = any(cast($${start + vals.length - 1} as text[]))`); }
@@ -144,7 +145,7 @@ export async function startMock(port, root) {
         if (req.method === 'GET') {
           const w = where(q);
           const order = q.get('order') ? ' order by ' + q.get('order').split(',').map((o) => { const [c, d] = o.split('.'); return `${ident(c)} ${d === 'desc' ? 'desc' : 'asc'}`; }).join(',') : '';
-          const limit = q.get('limit') ? ` limit ${Number(q.get('limit'))}` : '';
+          const limit = (q.get('limit') ? ` limit ${Number(q.get('limit'))}` : '') + (q.get('offset') ? ` offset ${Number(q.get('offset'))}` : ''); // like PostgREST's .range()
           rows = (await run(token, () => db.query(`select ${ret} from public.${table}${w.sql}${order}${limit}`, w.vals))).rows;
         } else if (req.method === 'POST') {
           const body = JSON.parse(raw.toString()); const list = Array.isArray(body) ? body : [body]; rows = [];

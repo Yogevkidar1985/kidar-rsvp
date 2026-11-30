@@ -22,7 +22,7 @@ for (let i = 0; i < 60; i++) { try { await fetch(APP + '/admin/login'); break; }
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'he-IL' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/);
+  await p.goto(APP + '/admin/login'); await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */;
   await p.goto(`${APP}/admin/events/${id}/editor`, { waitUntil: 'networkidle' }); await sleep(800);
   await p.locator('.tabs > button', { hasText: 'תמונות' }).first().click(); await sleep(400);
   const card = p.locator('[data-testid=hero-card]');

@@ -86,7 +86,9 @@ export function EventProvider({ id, children }: { id: string; children: React.Re
   }, [db, toast]);
 
   const value = useMemo(() => event && {
-    event, setEvent, guests, tables, role, canEdit: role !== 'viewer', isOwner: role === 'owner', reload, updateGuest,
+    // an archived event, or one in the bin, is for reading: every screen that asks canEdit turns its controls off
+    event, setEvent, guests, tables, role, canEdit: role !== 'viewer' && !(event.design as { archivedAt?: string | null; deletedAt?: string | null })?.archivedAt && !(event.design as { deletedAt?: string | null })?.deletedAt,
+    isOwner: role === 'owner', reload, updateGuest,
   }, [event, guests, tables, role, reload, updateGuest]);
 
   if (state === 'loading') return <div className="mx-auto max-w-[1180px] p-6"><div className="grid gap-3" aria-busy="true" aria-label="טוענים"><div className="skeleton h-9 w-48" /><div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><div className="skeleton h-24" /><div className="skeleton h-24" /><div className="skeleton h-24" /><div className="skeleton h-24" /></div><div className="skeleton h-56" /></div></div>;

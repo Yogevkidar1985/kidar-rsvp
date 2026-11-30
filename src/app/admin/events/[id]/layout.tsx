@@ -6,7 +6,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const { id } = await params;
   return (
     <ToastProvider>
-      <EventProvider id={id}><Shell>{children}</Shell></EventProvider>
+      <EventProvider key={id} id={id}><Shell>{children}</Shell></EventProvider>
     </ToastProvider>
   );
 }

@@ -16,7 +16,12 @@ const RESERVED = new Set(['admin', 'api', 'auth', 'e', 'i', 'og', 'fonts']);
 async function fetchInvitation(slug: string, token: string | null): Promise<PublicInvitation | null> {
   const { data, error } = await supabaseAdmin().rpc('get_public_invitation', { p_slug: slug, p_token: token });
   if (error) throw new Error('invitation lookup failed');
-  return (data as PublicInvitation | null) ?? null;
+  const inv = (data as PublicInvitation | null) ?? null;
+  if (!inv) return null;
+  const d = (inv.design ?? {}) as { deletedAt?: string | null; archivedAt?: string | null };
+  if (d.deletedAt) return null;                                                   // in the bin: not reachable by guests
+  if (d.archivedAt) return { ...inv, rsvp_settings: { ...inv.rsvp_settings, open: false } }; // archived: still readable, no new answers
+  return inv;
 }
 /**
  * The invitation as everyone sees it changes only when the owner saves, so it is kept for half a minute and dropped

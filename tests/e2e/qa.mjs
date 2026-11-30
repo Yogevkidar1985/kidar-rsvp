@@ -83,7 +83,8 @@ try {
     await p.click('[data-testid=rsvp-send]'); await sleep(500); // empty form: the error state
     await shot('invitation-rsvp-error', false);
     await p.goto(APP + '/admin/login', { waitUntil: 'networkidle' }); await shot('login');
-    await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL(/admin\/events/); await sleep(500);
+    await p.fill('input', '1007'); await p.click('button[aria-label="כניסה"]'); await p.waitForURL((u) => !u.pathname.includes('login')) /* the board of all events is the first page now */; await sleep(500);
+    for (const s of ['/admin', '/admin/new']) { await p.goto(APP + s, { waitUntil: 'networkidle' }).catch(() => {}); await sleep(900); await shot(s === '/admin' ? 'events-board' : 'new-event-wizard'); }
     for (const s of ['', 'guests', 'editor', 'whatsapp', 'tables', 'links', 'reminders', 'backup', 'connections', 'team', 'export']) {
       await p.goto(`${APP}/admin/events/${id}/${s}`, { waitUntil: 'networkidle' }).catch(() => {}); await sleep(900);
       await shot(s || 'dashboard');

@@ -91,3 +91,10 @@ describe('a short link', () => {
     expect(vars2(ev, g, 'https://site.example', true).invitation_url).toContain('test=1'); // with no short address the test link still opens test mode
   });
 });
+describe('placeholder names', () => {
+  it('{{event_location}}, {{invitation_link}} and {{rsvp_link}} are filled', () => {
+    const ev = { slug: 'kidar-brit', name: 'ברית', hosts: null, event_date: '2026-12-02', weekday_label: null, hebrew_date: null, reception_time: '15:00', ceremony_time: null, venue_name: 'Tesoro', address: 'רמת השרון', waze_url: null, gmaps_url: null };
+    const r = render2('{{event_location}} | {{invitation_link}} | {{rsvp_link}}', vars2(ev, { family_name: 'כהן', link_code: 'cohen' }, 'https://s.example'));
+    expect(r.missing).toEqual([]); expect(r.text).toBe('Tesoro, רמת השרון | https://s.example/kidar-brit/cohen | https://s.example/kidar-brit/cohen');
+  });
+});

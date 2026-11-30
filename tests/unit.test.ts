@@ -182,3 +182,30 @@ describe('guest preferences', () => {
     expect(join3([], '')).toBe('');
   });
 });
+
+import { parseCsv, guessField, checkRows } from '../src/lib/guest-import';
+import { lifecycle, suggestSlug, SLUG_RE } from '../src/lib/events-meta';
+describe('importing a guest list', () => {
+  it('reads quoted cells and Hebrew headers', () => {
+    const r = parseCsv('﻿שם,טלפון,מבוגרים\n"כהן, דוד",050-1234567,2\nלוי,abc,1\n');
+    expect(r).toEqual([['שם', 'טלפון', 'מבוגרים'], ['כהן, דוד', '050-1234567', '2'], ['לוי', 'abc', '1']]);
+    expect(r[0].map(guessField)).toEqual(['family_name', 'phone', 'adults']);
+  });
+  it('reports bad phones and repeats, and never invents a guest', () => {
+    const c = checkRows([['כהן', '0501234567'], ['', '0509999999'], ['לוי', '12'], ['כהן ב', '050-123-4567'], ['לוי', '']], ['family_name', 'phone']);
+    expect(c.rows.map((x) => x.family_name)).toEqual(['כהן', 'לוי']);
+    expect(c.problems.map((p) => p.line)).toEqual([3, 4]);
+    expect(c.duplicates.map((d) => [d.line, d.of, d.why])).toEqual([[5, 2, 'אותו טלפון'], [6, 4, 'אותו שם']]);
+  });
+});
+describe('the life of an event', () => {
+  const e = (o: object) => ({ published: true, event_date: '2026-12-02', design: {}, ...o });
+  it('is a draft, active, completed, archived or in the bin', () => {
+    expect(lifecycle(e({ published: false }), '2026-11-30')).toBe('draft');
+    expect(lifecycle(e({}), '2026-11-30')).toBe('active');
+    expect(lifecycle(e({}), '2026-12-03')).toBe('completed');
+    expect(lifecycle(e({ design: { archivedAt: 'x' } }), '2026-11-30')).toBe('archived');
+    expect(lifecycle(e({ design: { archivedAt: 'x', deletedAt: 'y' } }), '2026-11-30')).toBe('deleted');
+  });
+  it('gets a valid, fresh web address', () => { const a = suggestSlug('Avia & Yogev'), b = suggestSlug(''); expect(SLUG_RE.test(a) && SLUG_RE.test(b) && a !== suggestSlug('Avia & Yogev')).toBe(true); expect(a.startsWith('avia-yogev-')).toBe(true); });
+});

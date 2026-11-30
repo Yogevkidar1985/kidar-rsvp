@@ -1,4 +1,5 @@
 'use client';
+import { watchSize, whenSeen } from '@/lib/compat';
 import { useEffect, useRef } from 'react';
 import type { ParticleKind } from '@/lib/types';
 
@@ -97,10 +98,9 @@ export default function Particles({ kind, count, colors, mode, speed = 1, intens
       return { ...base, x: rand(w * 0.12, w * 0.88), y: first ? rand(originY, h) : originY + rand(-6, 6), vx: rand(-8, 8), vy: rand(26, 62) * speed, life: 1 };
     };
     const ps: P[] = Array.from({ length: total }, () => spawn(mode === 'fall'));
-    const ro = new ResizeObserver(size);
-    ro.observe(canvas);
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !raf && !stopped) raf = requestAnimationFrame(tick); });
-    io.observe(canvas);
+    const unSize = watchSize(canvas, size); size();
+    const unSeen = whenSeen(canvas, (v) => { visible = v; if (visible && !raf && !stopped) raf = requestAnimationFrame(tick); });
+    const ro = { disconnect: unSize }, io = { disconnect: unSeen };
 
     function tick(now: number) {
       raf = 0;

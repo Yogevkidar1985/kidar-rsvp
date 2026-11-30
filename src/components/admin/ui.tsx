@@ -78,6 +78,7 @@ export const fmtDateTime = (iso: string | null) => iso
 export function dbError(e: { message?: string; code?: string } | null): string {
   const m = e?.message ?? '';
   if (m.includes('TABLE_FULL')) return 'אין מספיק מקומות פנויים בשולחן הזה.';
+  if (m.includes('EVENT_ARCHIVED')) return 'האירוע בארכיון או בסל המחזור, ולכן הוא לקריאה בלבד. החזירו אותו כדי לערוך.';
   if (m.includes('guests_event_phone_uq')) return 'מספר הטלפון כבר רשום אצל משפחה אחרת באירוע.';
   if (e?.code === '23505') return 'הערך כבר קיים במערכת.';
   if (e?.code === '42501' || m.includes('row-level security')) return 'אין לך הרשאה לפעולה הזו.';

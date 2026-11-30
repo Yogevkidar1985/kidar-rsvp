@@ -1,34 +1,26 @@
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
 import { supabaseServer } from '@/lib/supabase/server';
-import NewEvent from '@/components/admin/NewEvent';
+import EventsBoard, { type BoardEvent, type GuestLite } from '@/components/admin/EventsBoard';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminHome({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+/** "My events": every event this account belongs to, with numbers counted from its own guests. The database's rules decide what is listed. */
+export default async function AdminHome() {
   const db = await supabaseServer();
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/admin/login');
-  const { data: events } = await db.from('events').select('id,name,slug,event_date,published').order('created_at', { ascending: false });
-  const list = events ?? [];
-  if (list.length === 1 && !(await searchParams).all) redirect(`/admin/events/${list[0].id}`);
-  return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="font-display text-3xl font-medium">האירועים שלי</h1>
-      <p className="mt-1 text-muted">{user.email}</p>
-      <div className="mt-6 grid gap-3">
-        {list.map((e) => (
-          <Link key={e.id} href={`/admin/events/${e.id}`} className="card flex items-center justify-between gap-3 p-4 hover:border-ink">
-            <div>
-              <div className="font-semibold">{e.name}</div>
-              <div className="text-sm text-muted" dir="ltr" style={{ textAlign: 'right' }}>/e/{e.slug}</div>
-            </div>
-            <span className={`pill ${e.published ? 'pill-attending' : 'pill-pending'}`}>{e.published ? 'פורסמה' : 'טיוטה'}</span>
-          </Link>
-        ))}
-        {!list.length && <div className="card p-6 text-center text-muted">עדיין אין אירועים בחשבון הזה. צרו את הראשון כאן למטה.</div>}
-      </div>
-      <NewEvent sources={list.map((e) => ({ id: e.id, name: e.name }))} />
-    </main>
-  );
+  const [{ data: events }, { data: mem }] = await Promise.all([
+    db.from('events').select('id,name,slug,event_date,reception_time,venue_name,address,hero_url,design,published,created_at,updated_at').order('event_date', { ascending: true, nullsFirst: false }),
+    db.from('event_members').select('event_id,role').eq('user_id', user.id),
+  ]);
+  // the guests of all listed events, a page at a time (the database hands out at most a thousand rows per request)
+  const guests: GuestLite[] = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data } = await db.from('guests').select('event_id,status,adults,children,babies,allocated_seats,updated_at').order('id').range(from, from + 999);
+    if (!data?.length) break;
+    guests.push(...(data as GuestLite[]));
+    if (data.length < 1000) break;
+  }
+  const roles = Object.fromEntries((mem ?? []).map((m) => [m.event_id as string, m.role as string]));
+  return <EventsBoard events={(events ?? []) as BoardEvent[]} guests={guests} roles={roles} email={user.email ?? ''} />;
 }

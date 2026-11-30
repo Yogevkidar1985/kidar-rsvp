@@ -1,4 +1,5 @@
 'use client';
+import { watchSize } from '@/lib/compat';
 import { shortLink } from '@/lib/templates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -41,6 +42,7 @@ function Reveal({ on, children, delay = 0 }: { on: boolean; children: React.Reac
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (!on || !ref.current) return;
+    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return; } // very old phones: everything simply shows
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.15 });
     io.observe(ref.current);
     return () => io.disconnect();
@@ -247,9 +249,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
     if (!el) return;
     const measure = () => setOrigin({ top: el.offsetTop, height: el.offsetHeight });
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return watchSize(el, measure);
   }, [data.hero_pos?.ratio, d.heroShape]);
   // The floating button shows as soon as the reader starts down the page, and steps aside while the answer buttons
   // themselves are on screen. It is worked out from plain scroll positions, so it behaves the same in every browser,
@@ -445,7 +445,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
             style={{ position: 'absolute', top: 0, insetInline: 0, width: '100%', height: origin.top + origin.height + 300, zIndex: 5 }} />
         )}
 
-        <div ref={heroRef} className={hero || preview ? `inv-hero ${d.heroShape}` : 'inv-hero-none'} style={hero || preview ? { aspectRatio: pos.ratio } : undefined}>
+        <div ref={heroRef} className={hero || preview ? `inv-hero ${d.heroShape}` : 'inv-hero-none'} style={hero || preview ? ({ aspectRatio: pos.ratio, '--hero-pt': `${(() => { const [w, h] = String(pos.ratio).split('/').map(Number); return w && h ? (h / w) * 100 : 125; })()}%` } as React.CSSProperties) : undefined}>
           {hero ? (
             <div className={anim ? 'inv-kenburns' : ''} style={{ position: 'absolute', inset: 0 }}>
               <div ref={driftRef} className="inv-drift">
