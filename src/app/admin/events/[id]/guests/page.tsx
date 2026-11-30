@@ -1,6 +1,6 @@
 'use client';
 import { onMedia } from '@/lib/compat';
-import { PREFS, joinPrefs, splitPrefs } from '@/lib/prefs';
+import { PREFS, joinPrefs, prefKind, splitPrefs } from '@/lib/prefs';
 import { Icon } from '@/components/admin/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -58,6 +58,8 @@ export default function GuestsPage() {
   // who put the family on the list: the family itself through the invitation, or the hosts by hand
   const [fSource, setFSource] = useState<'' | 'public' | 'admin'>('');
   const [quick, setQuick] = useState<Quick>('');
+  /** opened from a request in the overview: only the families that asked for it */
+  const [fPref, setFPref] = useState('');
   const [view, setView] = useState<'list' | 'dups'>('list');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<{ group: string; table: string }>({ group: '', table: '' });
@@ -68,6 +70,7 @@ export default function GuestsPage() {
     // opened from the overview: "who are the children" lands on that list, and a name on that guest
     const qk = u.get('quick'); if (qk === 'kids' || qk === 'babies' || qk === 'people') { setQuick(qk as Quick); if (qk === 'people') setFStatus('attending'); }
     const qq = u.get('q'); if (qq) setQ(qq);
+    const qp = u.get('pref'); if (qp) setFPref(qp);
   }, []);
   const today = dayOf(new Date().toISOString());
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'family_name', dir: 1 });
@@ -92,14 +95,14 @@ export default function GuestsPage() {
     const list = guests.filter((g) =>
       (!needle || [g.family_name, g.contact_name, g.group_name].some((v) => v?.toLowerCase().includes(needle)) || (digits.length > 2 && (g.phone ?? '').replace(/\D/g, '').includes(digits)))
       && (!fStatus || g.status === fStatus) && (!fGroup || g.group_name === fGroup)
-      && (!fTable || (fTable === 'none' ? !g.table_id : g.table_id === fTable)) && (!vipOnly || g.is_vip) && (!fSource || g.source === fSource)
+      && (!fTable || (fTable === 'none' ? !g.table_id : g.table_id === fTable)) && (!vipOnly || g.is_vip) && (!fSource || g.source === fSource) && (!fPref || ((g.status === 'attending' || g.status === 'maybe') && (g.preferences ?? '').split(',').some((x) => prefKind(x) === fPref)))
       && (quick === '' || quick === 'people' || (quick === 'dups' ? dups.ids.has(g.id) : quick === 'nophone' ? !g.phone : quick === 'notable' ? !g.table_id && g.status !== 'declined' : quick === 'kids' ? withKids(g) : quick === 'babies' ? withKids(g) && g.babies > 0 : dayOf(g.created_at) === today)));
     const val = (g: Guest) => sort.key === 'total' ? total(g) : sort.key === 'status' ? STATUSES.indexOf(g.status) : sort.key === 'allocated_seats' ? g.allocated_seats ?? -1 : g[sort.key] ?? '';
     return list.sort((a, b) => {
       const x = val(a), y = val(b);
       return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'he')) * sort.dir;
     });
-  }, [guests, q, fStatus, fGroup, fTable, vipOnly, fSource, sort, quick, dups.ids, today]);
+  }, [guests, q, fStatus, fGroup, fTable, vipOnly, fSource, fPref, sort, quick, dups.ids, today]);
 
   useEffect(() => {
     setHistory([]);
@@ -176,7 +179,7 @@ export default function GuestsPage() {
   );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setEdit((s) => s && { ...s, draft: { ...s.draft, [k]: v } });
   const current = edit?.id ? guests.find((g) => g.id === edit.id) ?? null : null;
-  const clearFilters = () => { setQ(''); setFStatus(''); setFGroup(''); setFTable(''); setVipOnly(false); setFSource(''); setQuick(''); };
+  const clearFilters = () => { setFPref(''); setQ(''); setFStatus(''); setFGroup(''); setFTable(''); setVipOnly(false); setFSource(''); setQuick(''); };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const chosen = guests.filter((g) => picked.has(g.id));
   const only = (status: GuestStatus | '', quickTo: Quick = '') => { setView('list'); setQ(''); setFGroup(''); setFTable(''); setVipOnly(false); setFStatus(status); setQuick(quickTo); };
@@ -334,7 +337,8 @@ export default function GuestsPage() {
           ))}
         </div>
         <span className="text-muted">מוצגות {rows.length} מתוך {guests.length}</span>
-        {(q || fStatus || fGroup || fTable || vipOnly || fSource || quick) && <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>ניקוי הסינון</button>}
+        {fPref && <span className="ov-pref-on" data-testid="f-pref">בקשה: {fPref}<button type="button" className="btn btn-ghost btn-sm" aria-label="הסרת הסינון לפי בקשה" onClick={() => setFPref('')}>×</button></span>}
+        {(q || fStatus || fGroup || fTable || vipOnly || fSource || quick || fPref) && <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>ניקוי הסינון</button>}
         {mode !== 'table' && <select className="field !w-auto !min-h-10 !py-1 " aria-label="מיון" value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 }); }}>
           <option value="family_name:1">לפי שם</option><option value="created_at:-1">נרשמו אחרונים</option><option value="created_at:1">נרשמו ראשונים</option><option value="status:1">לפי סטטוס</option><option value="total:-1">לפי מספר משתתפים</option>
         </select>}

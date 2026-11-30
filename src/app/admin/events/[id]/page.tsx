@@ -1,5 +1,5 @@
 'use client';
-import { tallyPrefs } from '@/lib/prefs';
+import { prefCount, prefKind, tallyPrefs } from '@/lib/prefs';
 import { shortLink } from '@/lib/templates';
 import { resolveDesign } from '@/lib/defaults';
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +34,18 @@ export default function Overview() {
   const s = useMemo(() => computeStats(guests), [guests]);
   // a number in the summary opens the families behind it: who brings children, who brings a baby
   const [who, setWho] = useState<null | 'adults' | 'children' | 'babies' | 'seats'>(null);
+  // a request in the summary opens the families that asked for it, with how many meals each
+  const [askPref, setAskPref] = useState<string | null>(null);
+  const prefFamilies = useMemo(() => {
+    if (!askPref) return [];
+    return guests.filter((g) => g.status === 'attending' || g.status === 'maybe').flatMap((g) => {
+      const party = g.adults + g.children + g.babies;
+      const hit = (g.preferences ?? '').split(',').map((x) => x.trim()).filter(Boolean).filter((x) => prefKind(x) === askPref);
+      if (!hit.length) return [];
+      const n = Math.max(...hit.map((x) => prefCount(x) ?? (askPref === 'כשרות (מחפוד)' ? Math.max(1, party) : 1)));
+      return [{ g, n, said: hit.join(', '), party }];
+    }).sort((a, b) => b.n - a.n || a.g.family_name.localeCompare(b.g.family_name, 'he'));
+  }, [askPref, guests]);
   const whoList = useMemo(() => {
     if (!who) return [];
     const coming = guests.filter((g) => g.status === 'attending');
@@ -197,6 +209,21 @@ export default function Overview() {
         </Modal>
       )}
 
+      {askPref && (
+        <Modal title={`מי ביקש ${askPref}`} onClose={() => setAskPref(null)} wide>
+          <p className="who__sum" data-testid="pref-sum">{prefFamilies.length} משפחות · {prefFamilies.reduce((t, x) => t + x.n, 0)} מנות</p>
+          <ul className="who" data-testid="pref-list">
+            {prefFamilies.map(({ g, n, said, party }) => (
+              <li key={g.id}>
+                <Link href={`/admin/events/${event.id}/guests?q=${encodeURIComponent(g.family_name)}`} className="who__name">{g.family_name}<small>{said}{g.status === 'maybe' ? ' · עדיין לא בטוחים' : ''}</small></Link>
+                <span className="who__tags"><span className="who__tag">{n === party ? `כל ה-${party}` : `${n} מתוך ${party}`}</span><b className="who__n">{n}</b></span>
+              </li>
+            ))}
+          </ul>
+          <Link className="btn mt-4 w-full" data-testid="pref-open" href={`/admin/events/${event.id}/guests?pref=${encodeURIComponent(askPref)}`}>פתיחה ברשימת המוזמנים</Link>
+        </Modal>
+      )}
+
       <div className="ov">
       <section className="ov-hero" data-testid="kpis">
         <div className="ov-hero__main">
@@ -263,7 +290,7 @@ export default function Overview() {
             <div><dt>לא מגיעים</dt><dd>{s.declinedFamilies}<small>{s.declinedFamilies === 1 ? 'משפחה' : 'משפחות'}</small></dd></div>
             <div><dt>טרם השיבו{s.pendingFamilies > 0 && <small>{s.pendingPeople} מוזמנים</small>}</dt><dd>{s.pendingFamilies}<small>{s.pendingFamilies === 1 ? 'משפחה' : 'משפחות'}</small></dd></div>
           </dl>
-          {prefs.length > 0 && <div><span className="ov-meta">בקשות מיוחדות</span><ul className="ov-chips">{prefs.map(([k, n]) => <li key={k}>{k}<b>{n}</b></li>)}</ul>{prefTally.other > 0 && <a className="ov-prefnote" href={`/admin/events/${event.id}/guests`}>{prefTally.other === 1 ? 'הערה כללית אחת' : `${prefTally.other} הערות כלליות`} (ברכות וכדומה) לא נספרו, והן שמורות בכרטיס של כל אורח</a>}</div>}
+          {prefs.length > 0 && <div><span className="ov-meta">בקשות מיוחדות</span><ul className="ov-chips">{prefs.map(([k, n]) => <li key={k}><button type="button" data-testid="pref-chip" onClick={() => setAskPref(k)} aria-label={`${k}: ${n} מנות. מי ביקש`}>{k}<b>{n}</b></button></li>)}</ul>{prefTally.other > 0 && <a className="ov-prefnote" href={`/admin/events/${event.id}/guests`}>{prefTally.other === 1 ? 'הערה כללית אחת' : `${prefTally.other} הערות כלליות`} (ברכות וכדומה) לא נספרו, והן שמורות בכרטיס של כל אורח</a>}</div>}
           <pre className="sr-only" aria-hidden="true">{report}</pre>
           <div className="ov-btns">
             <button type="button" className="btn" data-testid="report-copy" onClick={() => navigator.clipboard.writeText(report).then(() => toast('הדוח הועתק'), () => toast('לא הצלחנו להעתיק', true))}><Icon name="copy" size={16} />העתקת הדוח</button>
