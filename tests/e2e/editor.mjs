@@ -208,9 +208,10 @@ try {
     await p.locator('.sheet input[name=name]').fill('משפחת בלי טלפון');
     const order = await p.evaluate(() => { const y = (q) => document.querySelector(q)?.getBoundingClientRect().top ?? -1; return [y('.sheet input[name=name]'), y('.sheet input[name=phone]'), y('[data-testid=rsvp-prefs]'), y('.sheet-add')]; });
     check('answer: name, phone, preferences, then the note', order.every((v, i) => v > 0 && (!i || v > order[i - 1])), JSON.stringify(order));
-    check('answer: no vegan chip', await p.locator('[data-testid=rsvp-prefs] .sheet-chips button', { hasText: 'טבעוני' }).count() === 0);
-    check('answer: kashrut is the first preference', (await p.locator('[data-testid=rsvp-prefs] .sheet-chips button').first().innerText()) === 'כשרות (מחפוד)');
-    await p.locator('[data-testid=rsvp-prefs] .sheet-chips button', { hasText: 'כשרות' }).tap(); await p.locator('[data-testid=rsvp-prefs] .sheet-chips button', { hasText: 'כיסא תינוק' }).tap();
+    await p.locator('[data-testid=rsvp-prefs-open]').tap(); await sleep(200);
+    check('answer: no vegan choice', await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: 'טבעוני' }).count() === 0);
+    check('answer: kashrut is the first preference', (await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt').first().innerText()).trim() === 'כשרות (מחפוד)');
+    await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: 'כשרות' }).tap(); await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: 'כיסא תינוק' }).tap();
     await p.locator('.sheet input[name=preferences]').fill('ללא גלוטן');
     check('answer: the send button stays on screen', await p.locator('[data-testid=rsvp-send]').evaluate((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
     await p.screenshot({ path: path.join(out, 'sheet-phone.png') });

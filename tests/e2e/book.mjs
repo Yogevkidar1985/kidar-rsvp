@@ -43,6 +43,7 @@ try {
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(wide <= 1, 'no sideways scroll');
   await p.locator('button.inv-pick').first().click(); await p.waitForSelector('.sheet form'); await sleep(400);
   await p.screenshot({ path: path.join(out, 'book-sheet.png') });
+  ok(await p.locator('[data-testid=rsvp-prefs]').count() === 0, 'a book launch does not ask about preferences');
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await ctx.close();
   // the wizard, signed in

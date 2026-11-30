@@ -1397,3 +1397,18 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 
 /* the portrait: a little air above the head, its edges melting into the night */
 .inv-hero--gala .inv-drift img { -webkit-mask: radial-gradient(56% 66% at 50% 50%, #000 76%, transparent 100%); mask: radial-gradient(56% 66% at 50% 50%, #000 76%, transparent 100%); }
+
+/* the preferences of the answer form: one field that opens into a short list of check boxes */
+.sheet-dd { position: relative; }
+.sheet-dd__btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; cursor: pointer; }
+.sheet-dd__btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-dd__ph { opacity: .6; }
+.sheet-dd__btn svg { flex: none; transition: transform .2s; }
+.sheet-dd.is-open .sheet-dd__btn svg { transform: rotate(180deg); }
+.sheet-dd__list { display: grid; gap: 2px; margin-top: 6px; padding: 6px; border: 1px solid color-mix(in srgb, var(--inv-ink) 18%, transparent); border-radius: var(--inv-radius-box, 10px); background: var(--inv-surface); box-shadow: 0 14px 30px -16px rgb(0 0 0 / .45); animation: rise .18s ease-out both; }
+.sheet-dd__opt { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: 16.5px; color: var(--inv-ink); }
+.sheet-dd__opt:hover { background: color-mix(in srgb, var(--inv-ink) 6%, transparent); }
+.sheet-dd__opt input { width: 20px; height: 20px; accent-color: var(--inv-button); flex: none; }
+.sheet-dd__list .sheet-field { margin-top: 4px; }
+.sheet-dd__done { justify-self: end; min-height: 44px; padding: 0 18px; margin-top: 4px; border: 0; border-radius: var(--inv-radius, 10px); background: var(--inv-button); color: var(--inv-button-text); font: 600 15px/1 var(--inv-font); cursor: pointer; }
+.sheet-dd__other { display: block; margin-top: 6px; font-size: 14px; color: var(--inv-dim); }

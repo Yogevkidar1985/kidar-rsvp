@@ -651,7 +651,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
       )}
       {sheet === 'rsvp' && (
         <RsvpSheet slug={data.slug} token={token} guest={guest} initial={pick} maxParty={data.rsvp_settings?.max_party ?? 15}
-          accent={d.colors.accent} colors={burstColors} test={test} onClose={closeSheet} onSaved={onSaved} />
+          accent={d.colors.accent} colors={burstColors} test={test} prefs={!gala} onClose={closeSheet} onSaved={onSaved} />
       )}
       {sheet === 'map' && mapSrc && (
         <Sheet title="מפת הגעה" onClose={closeSheet}>

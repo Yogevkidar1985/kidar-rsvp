@@ -30,7 +30,7 @@ try {
     check(`${label}: the sheet opens on that answer`, (await p.locator('[data-testid=rsvp-status] button[aria-pressed=true]').innerText()) === label);
     await p.fill('input[name=name]', name); if (phone) await p.fill('input[name=phone]', phone);
     for (let i = 2; i < adults; i++) await p.locator('[data-testid=rsvp-count] button[aria-label^="עוד"]').first().click();
-    if (pref) await p.locator('[data-testid=rsvp-prefs] button', { hasText: pref }).first().click();
+    if (pref) { await p.click('[data-testid=rsvp-prefs-open]'); await p.locator('[data-testid=rsvp-prefs] .sheet-dd__opt', { hasText: pref }).first().click(); }
     const sheetFits = await p.evaluate(() => { const s = document.querySelector('.sheet'); return s.scrollWidth <= s.clientWidth + 1; });
     await p.click('[data-testid=rsvp-send]'); await p.waitForSelector('[data-testid=rsvp-success]', { timeout: 8000 }); await sleep(900);
     await p.screenshot({ path: path.join(out, `rsvp-${results.length}.png`) });

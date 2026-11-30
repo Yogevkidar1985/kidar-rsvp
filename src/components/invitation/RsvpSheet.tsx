@@ -12,6 +12,8 @@ export type Answer = Exclude<GuestStatus, 'pending'>;
 export type RsvpResult = { status: Answer; adults: number; children: number; babies: number };
 type Props = {
   slug: string; token: string | null; guest?: PublicGuest; maxParty: number; accent: string; /** colours of the pieces thrown when an answer is saved */ colors?: string[];
+  /** whether to ask about kashrut, a baby seat and the like (a book launch does not) */
+  prefs?: boolean;
   /** the answer picked on the invitation itself */
   initial?: Answer | null;
   /** test mode: validate and show the thank-you screen without sending anything to the server */
@@ -42,7 +44,8 @@ function Stepper({ label, hint, value, set, max }: { label: string; hint?: strin
   );
 }
 
-export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors, initial = null, test = false, onClose: close, onSaved }: Props) {
+export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors, initial = null, test = false, prefs = true, onClose: close, onSaved }: Props) {
+  const [prefOpen, setPrefOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   // plays the exit, then hands control back; a second request while it plays is ignored
   const leaving = useRef(false);
@@ -223,13 +226,25 @@ export default function RsvpSheet({ slug, token, guest, maxParty, accent, colors
                 value={phone} onChange={(e) => { setPhone(e.target.value.replace(/[^\d+\-\s()]/g, '')); if (bad.phone) setBad((b) => ({ ...b, phone: undefined })); }} onKeyDown={enter()} />
               {bad.phone && <span id="rsvp-phone-err" role="alert" className="sheet-hint">{bad.phone}</span>}</label>
 
-            {status !== 'declined' && (
-              <div className="sheet-row" role="group" aria-label="העדפות מיוחדות" data-testid="rsvp-prefs">
-                <span className="sheet-label">העדפות מיוחדות <span style={{ fontWeight: 400, opacity: .8 }}>(לא חובה)</span></span>
-                <div className="sheet-chips">
-                  {PREFS.map((p) => <button key={p} type="button" aria-pressed={picked.includes(p)} onClick={() => togglePref(p)}>{p}</button>)}
+            {prefs && status !== 'declined' && (
+              <div className="sheet-row" data-testid="rsvp-prefs">
+                <span className="sheet-label" id="rsvp-prefs-l">העדפות מיוחדות <span style={{ fontWeight: 400, opacity: .8 }}>(לא חובה)</span></span>
+                <div className={`sheet-dd${prefOpen ? ' is-open' : ''}`}>
+                  <button type="button" className="sheet-field sheet-dd__btn" aria-expanded={prefOpen} aria-labelledby="rsvp-prefs-l" data-testid="rsvp-prefs-open" onClick={() => setPrefOpen((o) => !o)}>
+                    <span className={picked.length ? '' : 'sheet-dd__ph'}>{picked.length ? picked.join(', ') : 'בחירה מהרשימה'}</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                  {prefOpen && (
+                    <div className="sheet-dd__list" role="group" aria-labelledby="rsvp-prefs-l">
+                      {PREFS.map((p) => (
+                        <label key={p} className="sheet-dd__opt"><input type="checkbox" checked={picked.includes(p)} onChange={() => togglePref(p)} /><span>{p}</span></label>
+                      ))}
+                      <input className="sheet-field" name="preferences" aria-label="העדפה אחרת" autoComplete="off" enterKeyHint="done" maxLength={300} placeholder="משהו אחר? כתבו כאן" value={other} onChange={(e) => setOther(e.target.value)} onKeyDown={enter()} />
+                      <button type="button" className="sheet-dd__done" onClick={() => setPrefOpen(false)}>סיום</button>
+                    </div>
+                  )}
                 </div>
-                <input className="sheet-field" style={{ marginTop: 8 }} name="preferences" aria-label="העדפה אחרת" autoComplete="off" enterKeyHint="done" maxLength={300} placeholder="משהו אחר? כתבו כאן" value={other} onChange={(e) => setOther(e.target.value)} onKeyDown={enter()} />
+                {!prefOpen && other && <span className="sheet-dd__other">{other}</span>}
               </div>
             )}
 
