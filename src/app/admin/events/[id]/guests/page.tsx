@@ -16,7 +16,9 @@ import { download, toCsv, toXlsx, guestRows, COLUMNS } from '@/lib/export';
 import { versions } from '@/lib/versions';
 
 type SortKey = 'family_name' | 'status' | 'responded_at' | 'total' | 'allocated_seats' | 'created_at';
-type Quick = '' | 'dups' | 'nophone' | 'notable' | 'today' | 'people';
+type Quick = '' | 'dups' | 'nophone' | 'notable' | 'today' | 'people' | 'kids' | 'babies';
+/** who comes with children or babies: families that confirmed, with at least one (the same families the overview counts) */
+const withKids = (g: Guest) => g.status === 'attending' && g.children + g.babies > 0;
 /** Date over time, the way a registration is read: 28/11/2026 and under it 01:14. Israel time. */
 const stamp = (iso: string | null | undefined) => {
   if (!iso) return null;
@@ -60,7 +62,13 @@ export default function GuestsPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<{ group: string; table: string }>({ group: '', table: '' });
   const dups = useDuplicates(event.id, guests);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('view') === 'dups') setView('dups'); }, []);
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    if (u.get('view') === 'dups') setView('dups');
+    // opened from the overview: "who are the children" lands on that list, and a name on that guest
+    const qk = u.get('quick'); if (qk === 'kids' || qk === 'babies' || qk === 'people') { setQuick(qk as Quick); if (qk === 'people') setFStatus('attending'); }
+    const qq = u.get('q'); if (qq) setQ(qq);
+  }, []);
   const today = dayOf(new Date().toISOString());
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'family_name', dir: 1 });
   const [edit, setEdit] = useState<{ id: string | null; draft: Draft } | null>(null);
@@ -85,7 +93,7 @@ export default function GuestsPage() {
       (!needle || [g.family_name, g.contact_name, g.group_name].some((v) => v?.toLowerCase().includes(needle)) || (digits.length > 2 && (g.phone ?? '').replace(/\D/g, '').includes(digits)))
       && (!fStatus || g.status === fStatus) && (!fGroup || g.group_name === fGroup)
       && (!fTable || (fTable === 'none' ? !g.table_id : g.table_id === fTable)) && (!vipOnly || g.is_vip) && (!fSource || g.source === fSource)
-      && (quick === '' || quick === 'people' || (quick === 'dups' ? dups.ids.has(g.id) : quick === 'nophone' ? !g.phone : quick === 'notable' ? !g.table_id && g.status !== 'declined' : dayOf(g.created_at) === today)));
+      && (quick === '' || quick === 'people' || (quick === 'dups' ? dups.ids.has(g.id) : quick === 'nophone' ? !g.phone : quick === 'notable' ? !g.table_id && g.status !== 'declined' : quick === 'kids' ? withKids(g) : quick === 'babies' ? withKids(g) && g.babies > 0 : dayOf(g.created_at) === today)));
     const val = (g: Guest) => sort.key === 'total' ? total(g) : sort.key === 'status' ? STATUSES.indexOf(g.status) : sort.key === 'allocated_seats' ? g.allocated_seats ?? -1 : g[sort.key] ?? '';
     return list.sort((a, b) => {
       const x = val(a), y = val(b);
@@ -181,6 +189,7 @@ export default function GuestsPage() {
     { key: 'maybe', label: 'לא בטוחים', value: count('maybe'), on: view === 'list' && fStatus === 'maybe', go: () => only('maybe'), tone: 'warn' },
     { key: 'declined', label: 'לא מגיעים', value: count('declined'), on: view === 'list' && fStatus === 'declined', go: () => only('declined'), tone: 'no' },
     { key: 'pending', label: 'טרם השיבו', value: count('pending'), on: view === 'list' && fStatus === 'pending', go: () => only('pending') },
+    { key: 'kids', label: 'מגיעים עם ילדים', value: guests.filter(withKids).length, on: view === 'list' && quick === 'kids', go: () => only('', 'kids') },
     { key: 'today', label: 'נרשמו היום', value: guests.filter((g) => dayOf(g.created_at) === today).length, on: view === 'list' && quick === 'today', go: () => only('', 'today') },
     { key: 'dups', label: 'כפילויות לבדיקה', value: dups.groups.length, on: view === 'dups', go: () => setView('dups'), tone: dups.groups.length ? 'warn' : '' },
     { key: 'nophone', label: 'בלי טלפון', value: guests.filter((g) => !g.phone).length, on: view === 'list' && quick === 'nophone', go: () => only('', 'nophone') },

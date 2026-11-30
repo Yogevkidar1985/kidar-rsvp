@@ -9,7 +9,7 @@ import { useDuplicates } from '@/components/admin/Duplicates';
 import { useEvent } from '@/components/admin/EventContext';
 import { PageHead } from '@/components/admin/Shell';
 import { Icon } from '@/components/admin/icons';
-import { StatusPill, fmtDateTime, useToast } from '@/components/admin/ui';
+import { Modal, StatusPill, fmtDateTime, useToast } from '@/components/admin/ui';
 import { computeStats } from '@/lib/stats';
 import { eventStart, fmtWhen } from '@/lib/when';
 import type { ResponseRow } from '@/lib/types';
@@ -32,6 +32,16 @@ export default function Overview() {
   const { event, guests, tables } = useEvent();
   const toast = useToast();
   const s = useMemo(() => computeStats(guests), [guests]);
+  // a number in the summary opens the families behind it: who brings children, who brings a baby
+  const [who, setWho] = useState<null | 'adults' | 'children' | 'babies' | 'seats'>(null);
+  const whoList = useMemo(() => {
+    if (!who) return [];
+    const coming = guests.filter((g) => g.status === 'attending');
+    const pick = who === 'children' ? coming.filter((g) => g.children + g.babies > 0) : who === 'babies' ? coming.filter((g) => g.babies > 0) : coming;
+    const key = (g: typeof guests[number]) => (who === 'children' ? g.children * 10 + g.babies : who === 'babies' ? g.babies : who === 'adults' ? g.adults : g.adults + g.children);
+    return [...pick].sort((a, b) => key(b) - key(a) || a.family_name.localeCompare(b.family_name, 'he'));
+  }, [who, guests]);
+  const WHO_TITLE = { adults: 'מבוגרים שמגיעים', children: 'מי מגיע עם ילדים ותינוקות', babies: 'מי מגיע עם תינוקות', seats: 'כיסאות לפי משפחה' } as const;
   const [log, setLog] = useState<ResponseRow[]>([]);
   const [wa, setWa] = useState<{ failed: number; next: string | null } | null>(null);
   const [green, setGreen] = useState<boolean | null>(null);
@@ -160,6 +170,33 @@ export default function Overview() {
       </PageHead>
       <div className="ov-actions sm:hidden">{actions}</div>
 
+      {who && (
+        <Modal title={WHO_TITLE[who]} onClose={() => setWho(null)} wide>
+          <p className="who__sum" data-testid="who-sum">
+            {who === 'children' && <>{whoList.length} משפחות · {s.children} ילדים · {s.babies} תינוקות</>}
+            {who === 'babies' && <>{whoList.length} משפחות · {s.babies} תינוקות</>}
+            {who === 'adults' && <>{whoList.length} משפחות · {s.adults} מבוגרים</>}
+            {who === 'seats' && <>{whoList.length} משפחות · {s.confirmedSeats} כיסאות (מבוגרים וילדים; תינוקות בלי כיסא)</>}
+          </p>
+          {whoList.length ? (
+            <ul className="who" data-testid="who-list">
+              {whoList.map((g) => (
+                <li key={g.id}>
+                  <Link href={`/admin/events/${event.id}/guests?q=${encodeURIComponent(g.family_name)}`} className="who__name">{g.family_name}{g.group_name && <small>{g.group_name}</small>}</Link>
+                  <span className="who__tags">
+                    {(who === 'adults' || who === 'seats') && <span className="who__tag">{g.adults} מבוגרים</span>}
+                    {(who === 'children' || who === 'seats') && g.children > 0 && <span className="who__tag is-kid">{g.children === 1 ? 'ילד אחד' : `${g.children} ילדים`}</span>}
+                    {(who === 'children' || who === 'babies') && g.babies > 0 && <span className="who__tag is-baby">{g.babies === 1 ? 'תינוק אחד' : `${g.babies} תינוקות`}</span>}
+                    {who === 'seats' && <b className="who__n">{g.adults + g.children}</b>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-muted">אין עדיין משפחות שאישרו הגעה עם {who === 'babies' ? 'תינוקות' : 'ילדים'}.</p>}
+          {(who === 'children' || who === 'babies') && <Link className="btn mt-4 w-full" data-testid="who-open" href={`/admin/events/${event.id}/guests?quick=${who === 'babies' ? 'babies' : 'kids'}`}>פתיחה ברשימת המוזמנים</Link>}
+        </Modal>
+      )}
+
       <div className="ov">
       <section className="ov-hero" data-testid="kpis">
         <div className="ov-hero__main">
@@ -167,10 +204,10 @@ export default function Overview() {
           <div className="ov-hero__num"><b>{s.attendingPeople}</b><span>{s.attendingPeople === 1 ? 'אדם' : 'אנשים'}</span></div>
           <p className="ov-hero__sub">{s.families ? `${s.attendingFamilies === 1 ? 'משפחה אחת אישרה' : `${s.attendingFamilies} משפחות אישרו`} · מתוך ${s.invitedTotal} מוזמנים` : 'המספרים יתמלאו כשתוסיפו מוזמנים והם ישיבו'}</p>
           <ul className="ov-split" aria-label="פירוט המגיעים">
-            <li><b>{s.adults}</b> <span>מבוגרים</span></li>
-            <li><b>{s.children}</b> <span>ילדים</span></li>
-            <li><b>{s.babies}</b> <span>תינוקות</span></li>
-            <li className="is-key"><b>{s.confirmedSeats}</b> <span>כיסאות</span></li>
+            <li><button type="button" data-testid="who-adults" onClick={() => setWho('adults')} aria-label={`${s.adults} מבוגרים: הצגת המשפחות`}><b>{s.adults}</b> <span>מבוגרים</span></button></li>
+            <li><button type="button" data-testid="who-children" onClick={() => setWho('children')} aria-label={`${s.children} ילדים: מי מגיע עם ילדים`}><b>{s.children}</b> <span>ילדים</span></button></li>
+            <li><button type="button" data-testid="who-babies" onClick={() => setWho('babies')} aria-label={`${s.babies} תינוקות: מי מגיע עם תינוקות`}><b>{s.babies}</b> <span>תינוקות</span></button></li>
+            <li className="is-key"><button type="button" data-testid="who-seats" onClick={() => setWho('seats')} aria-label={`${s.confirmedSeats} כיסאות: לפי משפחה`}><b>{s.confirmedSeats}</b> <span>כיסאות</span></button></li>
           </ul>
         </div>
         <div className="ov-hero__side">
