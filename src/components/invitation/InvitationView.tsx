@@ -388,6 +388,8 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const hostWa = data.contact_phone ? intlPhone(data.contact_phone) : null;
   const tel = data.contact_phone?.replace(/[^\d+]/g, '');
   // the stock baby photograph belongs to a brit only: another event without a photo opens on its own design
+  // the main photo is the face of the page: sent sharper than the gallery
+  const heroQ = isBookLaunch(resolveDesign(data.design)) ? 92 : 85;
   const hero = safeHttpUrl(data.hero_url) ?? (!d.eventType || d.eventType === 'ברית' ? DEFAULT_HERO : null);
   const pos = Object.assign({ x: 50, y: 50, zoom: 1, ratio: '4/5', brightness: 1, contrast: 1, overlay: 0 }, data.hero_pos);
   const gallery = data.media.filter((m) => m.kind === 'gallery');
@@ -472,7 +474,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
             <div className={anim ? 'inv-kenburns' : ''} style={{ position: 'absolute', inset: 0 }}>
               <div ref={driftRef} className="inv-drift">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(hero, 828, 85)} srcSet={img(hero, 828, 85) === hero ? undefined : `${img(hero, 640, 85)} 640w, ${img(hero, 828, 85)} 828w, ${img(hero, 1080, 85)} 1080w, ${img(hero, 1200, 85)} 1200w, ${img(hero, 1920, 85)} 1920w`} sizes="(max-width: 520px) 100vw, 520px" alt={data.name} fetchPriority="high" decoding="async"
+                <img src={img(hero, 828, heroQ)} srcSet={img(hero, 828, heroQ) === hero ? undefined : `${img(hero, 640, heroQ)} 640w, ${img(hero, 828, heroQ)} 828w, ${img(hero, 1080, heroQ)} 1080w, ${img(hero, 1200, heroQ)} 1200w, ${img(hero, 1920, heroQ)} 1920w`} sizes={gala ? '(max-width: 959px) 100vw, 46vw' : '(max-width: 520px) 100vw, 520px'} alt={data.name} fetchPriority="high" decoding="async"
                   style={{ objectPosition: `${pos.x}% ${pos.y}%`, transform: `scale(${pos.zoom})`, transformOrigin: `${pos.x}% ${pos.y}%`, filter: `brightness(${pos.brightness}) contrast(${pos.contrast})` }} />
               </div>
               {pos.overlay > 0 && <div className="inv-veil" style={{ opacity: pos.overlay }} />}
