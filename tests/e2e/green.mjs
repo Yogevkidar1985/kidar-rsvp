@@ -85,6 +85,18 @@ try {
   const own = await fetch(`http://127.0.0.1:${MOCK}/rest/v1/event_secrets?select=*`, { headers: { apikey: ANON, cookie, Authorization: `Bearer ${(cookie.match(/auth-token[^=]*=([^;]+)/) ?? [])[1] ?? ANON}` } });
   check('even a signed-in browser cannot read it', !own.ok || (await own.json()).length === 0);
 
+  // a second event of the same owner takes the same connection, copied on the server
+  const [{ id: uid }] = await sql(`select user_id as id from event_members where event_id = $1 and role = 'owner' limit 1`, [eventId]);
+  const [{ id: second }] = await sql(`insert into events (name, slug, created_by) values ('אירוע שני', 'second-event', $1) returning id`, [uid]);
+  await sql(`insert into event_members (event_id, user_id, role) values ($1, $2, 'owner') on conflict do nothing`, [second, uid]);
+  r = await call('POST', '/api/admin/green', { eventId: second, from: eventId });
+  const [copied] = await sql(`select green_instance, green_token, green_url from event_secrets where event_id = $1`, [second]);
+  check('a second event takes the connection of the first, copied on the server', r.json?.ok === true && copied?.green_instance === '1101000001' && copied.green_token === TOKEN, JSON.stringify(r.json));
+  check('the copy never shows the token', !r.text.includes(TOKEN));
+  r = await call('POST', '/api/admin/green', { eventId: second, from: second.replace(/.$/, (c) => (c === '0' ? '1' : '0')) });
+  check('copying from an event one does not own is refused', r.status === 401 || r.status === 403);
+  await sql(`delete from event_secrets where event_id = $1`, [second]); await sql(`delete from events where id = $1`, [second]);
+
   for (let i = 0; i < 4; i++) await call('POST', '/api/cron/tick', {}, false);
   check('the waiting invitation goes out through the saved connection', outbox.length === 1 && outbox[0].to === '972501234567@c.us' && seen.some((u) => u.includes('/waInstance1101000001/sendMessage/')), JSON.stringify(outbox));
   const before = outbox.length;

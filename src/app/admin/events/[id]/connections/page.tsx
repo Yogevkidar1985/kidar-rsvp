@@ -49,6 +49,17 @@ export default function ConnectionsPage() {
     setCreds({ instance: '', token: '', url: '' }); setOpenForm(false); setCredMsg({ ok: !!r.linked, text: r.message });
     await loadConn();
   }
+  // the same WhatsApp number usually serves every event: its connection can be copied from another event, on the server
+  const [others, setOthers] = useState<{ id: string; name: string }[]>([]);
+  const [copyFrom, setCopyFrom] = useState('');
+  useEffect(() => { void db.from('events').select('id,name').neq('id', event.id).order('created_at', { ascending: false }).then(({ data }) => { const l = (data ?? []) as { id: string; name: string }[]; setOthers(l); setCopyFrom((c) => c || l[0]?.id || ''); }); }, [db, event.id]);
+  async function copyConn() {
+    if (!copyFrom) return; setBusy('copy'); setCredMsg(null);
+    const r = await fetch('/api/admin/green', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: event.id, from: copyFrom }) }).then((x) => x.json()).catch(() => ({ ok: false, message: 'אין חיבור לשרת.' }));
+    setBusy('');
+    if (!r?.ok) return setCredMsg({ ok: false, text: r?.message ?? 'ההעתקה נכשלה.', setup: !!r?.setup });
+    setOpenForm(false); setCredMsg({ ok: !!r.linked, text: r.message }); await loadConn();
+  }
   async function disconnect() {
     if (!window.confirm('לנתק את WhatsApp? הודעות שבתור יחכו עד חיבור מחדש.')) return;
     await fetch(`/api/admin/green?event=${event.id}`, { method: 'DELETE' }); setCredMsg(null); await loadConn();
@@ -114,17 +125,29 @@ export default function ConnectionsPage() {
           </div>
           {greenReady && conn.state === 'notAuthorized' && <p className="notice notice-warn mt-3">הפרטים נכונים, אבל הטלפון עוד לא מקושר. במסוף של Green API סורקים את קוד ה-QR מתוך WhatsApp בטלפון השולח (מכשירים מקושרים).</p>}
           {credMsg && <p className={`notice mt-3 ${credMsg.ok ? '' : 'notice-warn'}`} role="status">{credMsg.text}</p>}
-          {(!greenReady || openForm) && conn.source !== 'env' && (
+          {(!greenReady || openForm) && conn.source !== 'env' && (<>
+            {others.length > 0 && (
+              <div className="green-copy mt-3" data-testid="green-copy">
+                <b>אותו מספר WhatsApp כמו באירוע אחר?</b>
+                <p className="text-sm text-muted">מעתיקים את החיבור בלחיצה. ההעתקה נעשית בשרת, והטוקן לא מוצג ולא עובר דרך הדפדפן.</p>
+                <div className="flex flex-wrap gap-2">
+                  <select className="field min-w-0 flex-1" aria-label="האירוע שממנו מעתיקים" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+                  <button type="button" className="btn" data-testid="green-copy-go" disabled={busy === 'copy' || !copyFrom} onClick={copyConn}>{busy === 'copy' ? 'מעתיקים ובודקים…' : 'שימוש בחיבור הזה'}</button>
+                </div>
+              </div>
+            )}
             <form onSubmit={connect} className="mt-3 grid gap-3">
               <p className="text-sm text-muted">נכנסים ל-<a className="font-medium underline" href="https://console.green-api.com" target="_blank" rel="noreferrer" dir="ltr">console.green-api.com</a>, פותחים את המופע, ומעתיקים משם את שלושת הערכים. הטוקן נשמר בשרת בלבד ולא מוצג שוב.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="מזהה המופע (idInstance)"><input className="field" dir="ltr" inputMode="numeric" autoComplete="off" required pattern="[0-9]{6,20}" value={creds.instance} onChange={(e) => setCreds({ ...creds, instance: e.target.value })} /></Field>
-                <Field label="טוקן (apiTokenInstance)"><input className="field" dir="ltr" type="password" autoComplete="off" required minLength={20} value={creds.token} onChange={(e) => setCreds({ ...creds, token: e.target.value })} /></Field>
+                <Field label="טוקן (apiTokenInstance)"><input className="field" dir="ltr" type="password" name="green-api-token" autoComplete="new-password" data-1p-ignore data-lpignore="true" required minLength={20} value={creds.token} onChange={(e) => setCreds({ ...creds, token: e.target.value.trim() })} />
+                  {/* a browser that saved the admin code fills this box with it: the count shows at once that this is not the token */}
+                  {creds.token && <small className={`mt-1 block text-xs ${creds.token.length < 40 ? 'text-[#a83232]' : 'text-muted'}`} data-testid="token-len">{creds.token.length < 40 ? `${creds.token.length} תווים בלבד: זה לא הטוקן. במסוף לוחצים על אייקון ההעתקה ליד apiTokenInstance (לא מעתיקים את הכוכביות).` : `${creds.token.length} תווים`}</small>}</Field>
               </div>
               <Field label="כתובת ה-API (apiUrl)"><input className="field" dir="ltr" inputMode="url" autoComplete="off" placeholder="https://7107.api.greenapi.com" value={creds.url} onChange={(e) => setCreds({ ...creds, url: e.target.value })} /></Field>
               <div><button className="btn" disabled={busy === 'connect'}>{busy === 'connect' ? 'בודקים מול Green API…' : 'בדיקה וחיבור'}</button></div>
             </form>
-          )}
+          </>)}
         </div>
         <h3 className="mt-5 font-medium">מי מקבל התראה על כל תשובה</h3>
         <ul className="mt-3 divide-y divide-line text-sm">
