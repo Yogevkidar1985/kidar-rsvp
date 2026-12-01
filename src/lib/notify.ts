@@ -71,9 +71,10 @@ export async function dispatch(eventId: string, kind: NotifyKind, guest: GuestSn
       }
       let lastError: string | null = null, ok = 0;
       for (const t of targets) {
+        let err: string | null = null;
         try { await t.run(); ok++; out.sent++; }
-        catch (e) { lastError = e instanceof Error ? e.message : 'שגיאה'; out.failed++; out.errors.push(lastError); }
-        await db.from('notifications').insert({ event_id: eventId, integration_id: it.id, kind, target: t.target.slice(0, 200), status: lastError ? 'failed' : 'sent', error: lastError });
+        catch (e) { err = e instanceof Error ? e.message : 'שגיאה'; lastError = err; out.failed++; out.errors.push(err); }
+        await db.from('notifications').insert({ event_id: eventId, integration_id: it.id, kind, target: t.target.slice(0, 200), status: err ? 'failed' : 'sent', error: err });
       }
       if (targets.length) {
         await db.from('integrations').update({

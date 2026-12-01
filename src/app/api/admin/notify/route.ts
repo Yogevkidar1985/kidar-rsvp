@@ -6,7 +6,7 @@ import { dispatch } from '@/lib/notify';
 export const runtime = 'nodejs';
 const schema = z.object({
   guestId: z.string().uuid(),
-  kind: z.enum(['status_change', 'count_change', 'arrived']),
+  kind: z.enum(['status_change', 'count_change', 'arrived', 'rsvp_new']),
   previous: z.object({
     status: z.enum(['pending', 'attending', 'maybe', 'declined']).optional(),
     adults: z.number().int().optional(), children: z.number().int().optional(), babies: z.number().int().optional(),

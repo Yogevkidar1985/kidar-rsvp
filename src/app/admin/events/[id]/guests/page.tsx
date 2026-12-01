@@ -142,9 +142,14 @@ export default function GuestsPage() {
     let ok: boolean;
     if (edit.id) ok = await updateGuest(edit.id, patch);
     else {
-      const { error } = await db.from('guests').insert({ ...patch, event_id: event.id });
+      const { data: added, error } = await db.from('guests').insert({ ...patch, event_id: event.id }).select('id').single();
       ok = !error;
-      if (error) toast(dbError(error), true); else await reload();
+      if (error) toast(dbError(error), true);
+      else {
+        // added by hand with an answer: the hosts hear of it as of any answer sent through the invitation
+        if (patch.status !== 'pending' && added?.id) void notify(added.id, 'rsvp_new', null);
+        await reload();
+      }
     }
     setBusy(false);
     if (ok) { toast(edit.id ? 'השינויים נשמרו' : 'המשפחה נוספה'); setEdit(null); }
@@ -200,10 +205,16 @@ export default function GuestsPage() {
   ];
   async function bulkSet(patch: Partial<Guest>, done: string) {
     setBusy(true);
+    const before = new Map(guests.filter((g) => picked.has(g.id)).map((g) => [g.id, g]));
     const { error } = await db.from('guests').update(patch).in('id', [...picked]).eq('event_id', event.id);
     setBusy(false);
     if (error) return toast(dbError(error), true);
+    // a status changed for several families at once: each one is told, as when it is changed one by one
+    if (patch.status) for (const [id, g] of before) if (g.status !== patch.status) void notify(id, 'status_change', { status: g.status, adults: g.adults, children: g.children, babies: g.babies });
     await reload(); toast(done);
+  }
+  function notify(guestId: string, kind: 'rsvp_new' | 'status_change', previous: { status: GuestStatus; adults: number; children: number; babies: number } | null) {
+    return fetch('/api/admin/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guestId, kind, previous }) }).catch(() => {});
   }
   async function exportChosen(kind: 'xlsx' | 'csv' | 'vcf') {
     const file = `${event.slug}-selected-${chosen.length}`;
