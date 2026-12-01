@@ -2,7 +2,7 @@
 import { resolveDesign } from '@/lib/defaults';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
-import { BUILTIN, VARIABLES, render, variables, variableLabel, type Template, type TemplateKind, shortLink } from '@/lib/templates';
+import { builtinFor, VARIABLES, render, variables, variableLabel, type Template, type TemplateKind, shortLink } from '@/lib/templates';
 import type { Campaign, EventRow, Guest, MessageRow } from '@/lib/types';
 import { fmtWhen } from '@/lib/when';
 import { download, toCsv } from '@/lib/export';
@@ -58,7 +58,9 @@ export function useOutbox() {
     }
     return by;
   }, [messages]);
-  const templates = useCallback((kind: TemplateKind) => [...custom.filter((t) => t.kind === kind), ...BUILTIN.filter((t) => t.kind === kind)], [custom]);
+  // the ready-made texts speak of this event: a brit, a wedding, a book launch…
+  const eventType = resolveDesign(event.design).eventType;
+  const templates = useCallback((kind: TemplateKind) => [...custom.filter((t) => t.kind === kind), ...builtinFor(eventType).filter((t) => t.kind === kind)], [custom, eventType]);
   return { campaigns, messages, custom, templates, counts, state, green, load, countsOf: (id: string) => counts.get(id) ?? zero() };
 }
 

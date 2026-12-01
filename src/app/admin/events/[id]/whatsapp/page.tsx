@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useEvent } from '@/components/admin/EventContext';
+import { resolveDesign } from '@/lib/defaults';
 import { PageHead } from '@/components/admin/Shell';
 import { Field, Modal, StatusPill, dbError, useToast } from '@/components/admin/ui';
 import { CampaignList, GreenNotice, MessageEditor, SetupNotice, useOutbox, useRender, type PreviewGuest } from '@/components/admin/outbox';
-import { BUILTIN, TEMPLATE_GROUPS, templateGroup, variableLabel, type Template, type TemplateGroup, type TemplateKind } from '@/lib/templates';
+import { builtinFor, TEMPLATE_GROUPS, templateGroup, variableLabel, type Template, type TemplateGroup, type TemplateKind } from '@/lib/templates';
 import { STATUS_LABEL, type Guest, type GuestStatus } from '@/lib/types';
 import { normPhone } from '@/lib/phone';
 
@@ -247,7 +248,7 @@ export default function WhatsAppPage() {
               <h2 className="font-display text-lg font-medium">{label}</h2>
               <p className="mb-2 text-sm text-muted">{hint}</p>
               <div className="grid gap-2 md:grid-cols-2">
-                {[...box.custom.filter((t) => templateGroup(t) === grp), ...BUILTIN.filter((t) => templateGroup(t) === grp)].map((t) => (
+                {[...box.custom.filter((t) => templateGroup(t) === grp), ...builtinFor(resolveDesign(event.design).eventType).filter((t) => templateGroup(t) === grp)].map((t) => (
                   <article key={t.id} className="card flex flex-col p-4">
                     <h3 className="font-semibold">{t.name} {t.builtin ? <span className="pill pill-pending">מוכנה</span> : <span className="pill pill-maybe">שלי</span>} {t.is_default && <span className="pill pill-attending">ברירת מחדל</span>}</h3>
                     <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-sm text-muted">{t.body}</p>

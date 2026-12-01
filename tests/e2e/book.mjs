@@ -87,7 +87,15 @@ try {
     ok(await q.locator('.wiz__types button svg').count() === 9, `${name}: nine drawn icons, no emoji`);
     if (name === 'phone') { await q.screenshot({ path: path.join(out, `wiz-${name}.png`) }); await q.click('[data-testid=w-peek]'); await sleep(900); ok(await q.locator('.wiz__preview.is-open [data-testid=preview-phone]').isVisible(), 'phone: the preview opens full screen'); }
     await q.screenshot({ path: path.join(out, `wiz-${name}-preview.png`) });
-    if (name === 'desktop') { await q.click('.wiz__dev button[aria-label="מחשב"]'); await sleep(900); await q.screenshot({ path: path.join(out, 'wiz-desktop-browser.png') }); }
+    if (name === 'desktop') {
+      // the WhatsApp texts speak of a book launch, in the author's voice; nothing about a brit or a son
+      const [{ id: bookId }] = await sql(`select id from events where slug = $1`, [ev.slug]);
+      await sql(`insert into event_members (event_id, user_id, role) select $1, id, 'owner' from auth.users on conflict do nothing`, [bookId]); // the event was put in directly: its admin joins it
+      await q.goto(`${APP}/admin/events/${bookId}/whatsapp`, { waitUntil: 'networkidle' }); await sleep(1500);
+      const page = await q.evaluate(() => document.body.innerText);
+      const brit = page.match(/.{0,40}(מסיבת הברית|בננו|נולד לנו בן).{0,40}/); ok(!brit && /השקת הספר|ספרי החדש/.test(page), `the WhatsApp texts of a book launch speak of the book, never of a brit ${brit ? brit[0] : ''} ${/השקת הספר|ספרי החדש/.test(page) ? '' : '(no book text) ' + page.slice(0, 300).replace(/\n/g, ' ')}`);
+      await q.goto(APP + '/admin/new', { waitUntil: 'networkidle' }); await sleep(600);
+      await q.click('.wiz__dev button[aria-label="מחשב"]'); await sleep(900); await q.screenshot({ path: path.join(out, 'wiz-desktop-browser.png') }); }
     await c.close();
   }
 } catch (e) { fail++; console.log('FAIL run stopped ' + String(e).slice(0, 300)); }
