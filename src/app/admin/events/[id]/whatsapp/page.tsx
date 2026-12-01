@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useEvent } from '@/components/admin/EventContext';
+import { Scaled } from '@/components/admin/Scaled';
 import { resolveDesign } from '@/lib/defaults';
 import { PageHead } from '@/components/admin/Shell';
 import { Field, Modal, StatusPill, dbError, useToast } from '@/components/admin/ui';
@@ -201,8 +202,15 @@ export default function WhatsAppPage() {
             <h2 className="font-display text-lg font-medium">3. כך האורח יראה את ההזמנה</h2>
             <p className="mt-1 text-sm text-muted">זו ההזמנה האמיתית, במצב בדיקה: אפשר לגלול, ללחוץ על אישור הגעה ולראות את מסך התודה. שום דבר לא נשמר.</p>
             {event.published ? (
-              <div className="mt-4 grid items-start gap-5 lg:grid-cols-[340px_1fr]">
-                <div className="phone"><iframe title="תצוגה מקדימה של ההזמנה" src={`/${event.slug}?test=1`} loading="lazy" /></div>
+              <div className="mt-4 grid items-start gap-5 lg:grid-cols-[minmax(300px,360px)_1fr]">
+                <div className="wa-stage">
+                  <div className="pm" data-testid="wa-phone">
+                    <div className="pm__screen">
+                      <div className="pm__status" aria-hidden="true"><b>9:41</b><i className="pm__island" /><span className="pm__sig"><i /><i /><i /><i /></span></div>
+                      <Scaled base={390}><iframe className="wa-frame" title="תצוגה מקדימה של ההזמנה" src={`/${event.slug}?test=1`} loading="lazy" /></Scaled>
+                    </div>
+                  </div>
+                </div>
                 <div className="grid content-start gap-3">
                   <a className="btn btn-ghost w-fit" href={`/${event.slug}?test=1`} target="_blank" rel="noopener noreferrer">פתיחה במסך מלא</a>
                   <Field label="שליחת הודעת בדיקה ב-WhatsApp" hint="עד שלושה מספרים, מופרדים בפסיק. בלי מספר, הבדיקה נשלחת למספרי המארחים. כשמוגדר קישור קצר, ההודעה נשלחת איתו בדיוק כמו לאורחים, ותשובה דרכו נשמרת כתשובה אמיתית.">

@@ -25,6 +25,10 @@
  * Anything typed into is 16px or more on phones: below that, iOS zooms the page when the keyboard opens.
  */
 html { -webkit-text-size-adjust: 100%; }
+/* the page reads right to left, but its scrollbar stays on the right, where the hand expects it: the window's scrollbar follows
+   the direction of <html>, the text follows <body> */
+html { direction: ltr; }
+body { direction: rtl; }
 body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: var(--color-text); background: var(--color-paper);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 @media (min-width: 1024px) { body { font-size: 15px; } }
@@ -1533,3 +1537,10 @@ li.is-picked { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .ov-pref-on { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #eef1f7; font-size: 14px; font-weight: 600; }
 
 .green-copy { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: #f1f7f3; border: 1px solid #cfe7d8; }
+
+/* the WhatsApp screen's preview: the real invitation, at a phone's width, inside a phone */
+.wa-stage { display: grid; place-items: center; padding: 16px 0; border-radius: 20px; background: radial-gradient(120% 70% at 50% 0%, #eef1fb, #f5f6fa 60%); }
+.wa-stage .pm { --pw: min(100%, 320px, calc((100dvh - 180px) / 2.07)); }
+.wa-frame { display: block; width: 100%; height: 100%; border: 0; }
+.sc__in > .wa-frame { height: 100%; }
+.sc:has(> .sc__in > .wa-frame) .sc__in { overflow: hidden; }

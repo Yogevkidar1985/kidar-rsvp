@@ -1,5 +1,5 @@
 'use client';
-import { uid, watchSize } from '@/lib/compat';
+import { uid } from '@/lib/compat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,6 +8,7 @@ import { supabaseBrowser } from '@/lib/supabase/client';
 import { EVENT_TYPES, SLUG_RE, suggestSlug } from '@/lib/events-meta';
 import { BOOK_TYPE, PALETTES, applyPalette, resolveDesign } from '@/lib/defaults';
 import { TYPE_HUE, TypeIcon } from './TypeIcon';
+import { Scaled } from './Scaled';
 import { hebrewDate, weekdayLabel } from '@/lib/hebrew-date';
 import { IMPORT_FIELDS, checkRows, guessField, parseCsv, type ImportField } from '@/lib/guest-import';
 import type { Design, PublicInvitation } from '@/lib/types';
@@ -28,17 +29,6 @@ const PRESETS: Record<string, { palette: string; headline: string; name: string;
   'אחר': { palette: 'champagne', headline: 'נשמח לראותכם', name: 'שם האירוע', hosts: 'מי מזמין' },
 };
 const DRAFT = 'kidar:new-event-draft';
-/** Shows a page at the width it was made for (a phone's 390, a laptop's 1280), scaled down to the box it sits in. */
-function Scaled({ base, children }: { base: number; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [k, setK] = useState(0);
-  useEffect(() => { const el = ref.current; if (!el) return; const fit = () => setK(el.clientWidth / base); fit(); return watchSize(el, fit); }, [base]);
-  return (
-    <div ref={ref} className="sc">
-      {k > 0 && <div className="sc__in" style={{ width: base, height: `${100 / k}%`, transform: `scale(${k})` }}>{children}</div>}
-    </div>
-  );
-}
 /** What a kind of event adds to the design beyond its colours: a book launch gets its gala, its book and its gold. */
 function typeExtras(type: string, base: Design, f: { bookTitle: string; bookSub: string; hosts: string }): Partial<Design> {
   if (type !== BOOK_TYPE) return {};
