@@ -36,6 +36,7 @@ export async function startMock(port, root) {
   await db.exec(readFileSync(`${root}/supabase/migrations/0004_green_api.sql`, 'utf8'));
   await db.exec(readFileSync(`${root}/supabase/migrations/0005_phone_optional.sql`, 'utf8'));
   await db.exec(readFileSync(`${root}/supabase/migrations/0006_multi_event.sql`, 'utf8'));
+  await db.exec(readFileSync(`${root}/supabase/migrations/0007_gifts.sql`, 'utf8'));
   const files = new Map();
   let chain = Promise.resolve();
   const locked = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };

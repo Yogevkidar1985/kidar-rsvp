@@ -14,6 +14,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { href: '', label: 'סקירה', icon: 'overview' },
     { href: '/guests', label: 'מוזמנים', icon: 'guests' },
     { href: '/tables', label: 'סידורי הושבה', short: 'הושבה', icon: 'tables' },
+    { href: '/gifts', label: 'מתנות', icon: 'gift' },
   ] },
   { title: 'ההזמנה', items: [
     { href: '/editor', label: 'עיצוב ההזמנה', short: 'עיצוב', icon: 'design' },
