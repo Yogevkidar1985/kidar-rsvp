@@ -28,8 +28,8 @@ export async function POST(req: Request) {
   if (parsed.success) {
     const v = parsed.data;
     const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
-    // an anonymous visitor is told apart by a random id kept in their browser, hashed with the address
-    const visitor = createHash('sha256').update(`${process.env.RSVP_HASH_SECRET ?? ''}:${v.visitor ?? ''}:${ip}`).digest('hex').slice(0, 24);
+    // a browser is one person whatever network it is on (wifi, then cellular); only a browser without its own id falls back to the address
+    const visitor = createHash('sha256').update(v.visitor ? `${process.env.RSVP_HASH_SECRET ?? ''}:v:${v.visitor}` : `${process.env.RSVP_HASH_SECRET ?? ''}:${ip}`).digest('hex').slice(0, 24);
     const { device, app } = readAgent(req.headers.get('user-agent') ?? '');
     try {
       const db = supabaseAdmin();
