@@ -304,6 +304,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
   const track = useCallback((kind: 'visit' | 'rsvp_start' | 'rsvp_done') => {
     if (preview || test) return;
     try {
+      if (localStorage.getItem('kidar:staff') === '1') return; // the hosts' own browser
       const once = `kidar:${kind}:${data.slug}:${token ?? ''}`;
       if (kind === 'rsvp_start' && sessionStorage.getItem(once)) return;
       sessionStorage.setItem(once, '1');

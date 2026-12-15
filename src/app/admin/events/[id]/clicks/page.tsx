@@ -25,12 +25,22 @@ export default function ClicksPage() {
   const [rows, setRows] = useState<ClickRow[] | null>(null);
   const [rich, setRich] = useState(true);
   const [sends, setSends] = useState<{ day: string; name: string }[]>([]);
+  const [mine, setMine] = useState<Set<string>>(new Set());
+  const [via, setVia] = useState<Set<string> | undefined>(undefined);
   const [days, setDays] = useState(0); // 0: from the first click to today
 
   const load = useCallback(async () => {
+    // this browser's own ids: its opens are the hosts', not the guests'
+    try {
+      const visitor = localStorage.getItem('kidar:visitor');
+      if (visitor) { const j = await fetch('/api/admin/clicks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: event.id, visitor }) }).then((r) => r.json()); if (j?.mine) setMine(new Set(j.mine as string[])); }
+    } catch { /* nothing to leave out */ }
+    // who answered through the invitation itself, from the answers log: families entered by hand are not clicks that became answers
+    const resp = await db.from('rsvp_responses').select('guest_id').eq('event_id', event.id).eq('source', 'public').limit(10000);
+    if (!resp.error) setVia(new Set(((resp.data ?? []) as { guest_id: string }[]).map((x) => x.guest_id)));
     const all: ClickRow[] = []; let withDevice = true;
     for (let from = 0; from < 20000; from += 1000) {
-      let r = await db.from('invitation_events').select('kind,visitor,guest_id,device,app,created_at').eq('event_id', event.id).order('created_at').range(from, from + 999);
+      let r = await db.from('invitation_events').select('kind,visitor,guest_id,device,app,staff,created_at').eq('event_id', event.id).order('created_at').range(from, from + 999);
       if (r.error && withDevice) { withDevice = false; r = await db.from('invitation_events').select('kind,visitor,guest_id,created_at').eq('event_id', event.id).order('created_at').range(from, from + 999); }
       if (r.error) { toast('לא הצלחנו לטעון את הנתונים', true); break; }
       all.push(...((r.data ?? []) as ClickRow[])); if ((r.data ?? []).length < 1000) break;
@@ -48,19 +58,19 @@ export default function ClicksPage() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     return Math.min(120, Math.max(7, Math.round((today.getTime() - first.getTime()) / 86400000) + 1));
   }, [days, rows]);
-  const s = useMemo(() => (rows ? clickStats(rows, guests, span) : null), [rows, guests, span]);
+  const s = useMemo(() => (rows ? clickStats(rows, guests, span, new Date(), mine, via) : null), [rows, guests, span, mine, via]);
   const site = typeof window === 'undefined' ? '' : window.location.origin;
   const general = shortLink(resolveDesign(event.design).shortUrl) || `${site}/${event.slug}`;
 
   if (!s) return <><PageHead title="קליקים וכניסות" /><div className="skeleton h-56" /></>;
   const maxDay = Math.max(1, ...s.days.map((d) => d.clicks)); const maxHour = Math.max(1, ...s.byHour);
   const steps = [
-    { label: 'קליקים על הקישור', n: s.clicks, hint: 'כל פתיחה, גם חוזרת' },
-    { label: 'אנשים שונים', n: s.unique, hint: `${s.perPerson.toFixed(1)} פתיחות לאדם בממוצע` },
+    { label: 'פתחו את ההזמנה', n: s.unique, hint: `${s.clicks.toLocaleString('he-IL')} קליקים, ${s.perPerson.toFixed(1)} לאדם בממוצע` },
     { label: 'פתחו את טופס האישור', n: s.started, hint: 'לחצו על "מגיעים" או על כפתור אחר' },
-    { label: 'שלחו תשובה', n: s.answered, hint: s.tracksAnswers ? 'נספר מתוך הקליקים' : 'מי שענה בעצמו דרך ההזמנה' },
+    { label: 'שלחו תשובה', n: s.answered, hint: s.tracksAnswers ? 'נספר מתוך הקליקים' : 'ענו בעצמם דרך ההזמנה' },
   ];
-  const top = Math.max(1, s.clicks);
+  const top = Math.max(1, s.unique);
+  const topClicks = Math.max(1, s.clicks);
 
   return (
     <>
@@ -69,12 +79,13 @@ export default function ClicksPage() {
       </PageHead>
 
       <section className="ck-kpis" data-testid="ck-kpis">
-        <div className="is-key"><span>קליקים</span><b>{s.clicks.toLocaleString('he-IL')}</b><small>כל פתיחה של ההזמנה</small></div>
-        <div><span>אנשים שונים</span><b>{s.unique.toLocaleString('he-IL')}</b><small>כל דפדפן נספר פעם אחת</small></div>
-        <div><span>ענו</span><b>{s.answered}</b><small>{s.attending} מגיעים</small></div>
+        <div className="is-key"><span>אנשים שפתחו את ההזמנה</span><b>{s.unique.toLocaleString('he-IL')}</b><small>כל אדם נספר פעם אחת, כמה שלא יפתח</small></div>
+        <div><span>ענו דרך ההזמנה</span><b>{s.answered}</b><small>{s.byHand > 0 ? `ועוד ${s.byHand} שהוזנו ידנית` : 'רק תשובות מהקישור'}</small></div>
+        <div><span>קליקים בסך הכול</span><b>{s.clicks.toLocaleString('he-IL')}</b><small>כולל פתיחות חוזרות</small></div>
         <div className="is-good"><span>אחוז המרה</span><b>{pct(s.conversion)}</b><small>מתוך מי שפתח</small></div>
-        <div className="is-warn"><span>פתחו ולא ענו</span><b>{s.gap}</b><small>הפער בין הקליקים לאישורים</small></div>
+        <div className="is-warn"><span>פתחו ולא ענו</span><b>{s.gap}</b><small>הפער בין הפותחים לעונים</small></div>
       </section>
+      <p className="ck-note mt-2" data-testid="ck-clean">המספרים לא כוללים את הפתיחות שלכם{s.hostOpens > 0 ? ` (${s.hostOpens} פתיחות מהדפדפנים שלכם הוצאו)` : ''}, וגם לא תשובות שהזנתם בעצמכם.</p>
 
       <section className="card ck-funnel" data-testid="ck-funnel">
         <h2 className="ck-h">המשפך: מקליק לתשובה</h2>
@@ -111,14 +122,14 @@ export default function ClicksPage() {
         <section className="card p-4">
           <h2 className="ck-h">מאיזה קישור</h2>
           <ul className="ck-split">
-            <li><span>קישור אישי לאורח</span><b>{s.personal}</b><i style={{ width: `${(s.personal / top) * 100}%` }} /></li>
-            <li><span>הקישור הכללי</span><b>{s.general}</b><i style={{ width: `${(s.general / top) * 100}%` }} /></li>
+            <li><span>קישור אישי לאורח</span><b>{s.personal}</b><i style={{ width: `${(s.personal / topClicks) * 100}%` }} /></li>
+            <li><span>הקישור הכללי</span><b>{s.general}</b><i style={{ width: `${(s.general / topClicks) * 100}%` }} /></li>
           </ul>
           {s.hasDevice ? <>
             <h3 className="ck-h ck-h--sub">מכשיר</h3>
-            <ul className="ck-split">{s.device.map(([k, n]) => <li key={k}><span>{DEVICE_LABEL[k] ?? k}</span><b>{n}</b><i style={{ width: `${(n / top) * 100}%` }} /></li>)}</ul>
+            <ul className="ck-split">{s.device.map(([k, n]) => <li key={k}><span>{DEVICE_LABEL[k] ?? k}</span><b>{n}</b><i style={{ width: `${(n / topClicks) * 100}%` }} /></li>)}</ul>
             <h3 className="ck-h ck-h--sub">נפתח מתוך</h3>
-            <ul className="ck-split">{s.app.map(([k, n]) => <li key={k}><span>{APP_LABEL[k] ?? k}</span><b>{n}</b><i style={{ width: `${(n / top) * 100}%` }} /></li>)}</ul>
+            <ul className="ck-split">{s.app.map(([k, n]) => <li key={k}><span>{APP_LABEL[k] ?? k}</span><b>{n}</b><i style={{ width: `${(n / topClicks) * 100}%` }} /></li>)}</ul>
           </> : (
             <p className="ck-note" data-testid="ck-setup">{rich ? 'פילוח לפי מכשיר ואפליקציה יופיע מהקליק הבא.' : <>כדי לראות גם מכשיר, אפליקציה ואת רגע שליחת התשובה, מריצים פעם אחת עדכון קטן ב-Supabase (<a className="underline" href="/clicks.sql" target="_blank" rel="noreferrer">הקוד</a>). הנתונים הקיימים לא משתנים.</>}</p>
           )}

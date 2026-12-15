@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { supabaseServer } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,9 @@ function readAgent(ua: string): { device: string; app: string } {
 
 export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (parsed.success) {
+  // a browser signed in to the admin belongs to the hosts: their own opens are not the guests' clicks
+  const signedIn = /sb-[^=]*auth-token/.test(req.headers.get('cookie') ?? '') && !!(await (await supabaseServer()).auth.getUser().catch(() => null))?.data?.user;
+  if (parsed.success && !signedIn) {
     const v = parsed.data;
     const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
     // a browser is one person whatever network it is on (wifi, then cellular); only a browser without its own id falls back to the address

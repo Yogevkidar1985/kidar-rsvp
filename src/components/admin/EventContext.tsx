@@ -57,6 +57,12 @@ export function EventProvider({ id, children }: { id: string; children: React.Re
       if (g.data) setGuests(g.data as Guest[]);
       if (t.data) setTables(t.data as TableRow[]);
       setState('ready');
+      // this browser is a host's: from now on it does not count its own opens of the invitation, and its past ones are marked
+      try {
+        localStorage.setItem('kidar:staff', '1');
+        const visitor = localStorage.getItem('kidar:visitor'); const once = `kidar:staff-told:${id}`;
+        if (visitor && !sessionStorage.getItem(once)) { sessionStorage.setItem(once, '1'); void fetch('/api/admin/clicks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: id, visitor }) }).catch(() => {}); }
+      } catch { /* storage blocked: nothing to mark */ }
     })();
     const ch = db.channel(`event-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guests', filter: `event_id=eq.${id}` }, () => { void reload(); })

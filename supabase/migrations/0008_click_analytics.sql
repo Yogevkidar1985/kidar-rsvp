@@ -3,6 +3,7 @@
 
 alter table public.invitation_events add column if not exists device text;  -- iphone | android | tablet | desktop
 alter table public.invitation_events add column if not exists app text;     -- facebook | instagram | browser …
+alter table public.invitation_events add column if not exists staff boolean not null default false; -- the hosts' own opens, left out of the counts
 alter table public.invitation_events drop constraint if exists invitation_events_kind_check;
 alter table public.invitation_events add constraint invitation_events_kind_check check (kind in ('visit', 'rsvp_start', 'rsvp_done'));
 create index if not exists invitation_events_time on public.invitation_events (event_id, created_at);
