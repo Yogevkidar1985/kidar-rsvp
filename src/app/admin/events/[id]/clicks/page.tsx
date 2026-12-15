@@ -25,7 +25,7 @@ export default function ClicksPage() {
   const [rows, setRows] = useState<ClickRow[] | null>(null);
   const [rich, setRich] = useState(true);
   const [sends, setSends] = useState<{ day: string; name: string }[]>([]);
-  const [days, setDays] = useState(14);
+  const [days, setDays] = useState(0); // 0: from the first click to today
 
   const load = useCallback(async () => {
     const all: ClickRow[] = []; let withDevice = true;
@@ -41,7 +41,14 @@ export default function ClicksPage() {
   }, [db, event.id, toast]);
   useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 60000); return () => clearInterval(t); }, [load]);
 
-  const s = useMemo(() => (rows ? clickStats(rows, guests, days) : null), [rows, guests, days]);
+  // "from the start": every day since the first click (at most 120), so the days around the invitation are in view
+  const span = useMemo(() => {
+    if (days || !rows?.length) return days || 14;
+    const first = new Date(rows.reduce((m, r) => (r.created_at < m ? r.created_at : m), rows[0].created_at)); first.setHours(0, 0, 0, 0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.min(120, Math.max(7, Math.round((today.getTime() - first.getTime()) / 86400000) + 1));
+  }, [days, rows]);
+  const s = useMemo(() => (rows ? clickStats(rows, guests, span) : null), [rows, guests, span]);
   const site = typeof window === 'undefined' ? '' : window.location.origin;
   const general = shortLink(resolveDesign(event.design).shortUrl) || `${site}/${event.slug}`;
 
@@ -58,7 +65,7 @@ export default function ClicksPage() {
   return (
     <>
       <PageHead title="קליקים וכניסות" sub={`כמה פתחו את הקישור, ומה מתוכם ענו. ${s.lastClick ? `הקליק האחרון ${ago(s.lastClick)}.` : 'עוד לא נפתח.'} מתעדכן כל דקה.`}>
-        <div className="seg-mini" role="group" aria-label="טווח">{[7, 14, 30].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n} ימים</button>)}</div>
+        <div className="seg-mini" role="group" aria-label="טווח">{[0, 7, 14, 30].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n ? `${n} ימים` : 'מההתחלה'}</button>)}</div>
       </PageHead>
 
       <section className="ck-kpis" data-testid="ck-kpis">
@@ -82,7 +89,7 @@ export default function ClicksPage() {
 
       <section className="card ck-chart" data-testid="ck-chart">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="ck-h">קליקים לפי יום</h2><span className="ck-legend"><i className="is-c" />קליקים<i className="is-p" />אנשים<i className="is-s" />נשלחו הזמנות</span></div>
-        <div className="ck-bars" role="img" aria-label={`קליקים ב-${days} הימים האחרונים`}>
+        <div className="ck-bars" role="img" aria-label={`קליקים ב-${span} הימים האחרונים`}>
           {s.days.map((d) => {
             const send = sends.find((x) => x.day === d.day);
             return (

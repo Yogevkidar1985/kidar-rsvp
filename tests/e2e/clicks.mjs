@@ -51,6 +51,7 @@ try {
   ok((await p.locator('[data-testid=ck-opened]').innerText()).includes('משפחת פותחים') && await p.locator('[data-testid=ck-opened] a[href^="https://wa.me/972501112233"]').count() === 1, 'the family that opened its personal link and did not answer is listed, with a WhatsApp reminder');
   const feed = await p.locator('[data-testid=ck-recent]').innerText();
   ok(feed.includes('iPhone') && feed.includes('מחשב') && feed.includes('משפחת פותחים'), 'the recent clicks show the device and the family');
+  await p.click('.seg-mini button:has-text("14 ימים")'); await sleep(300);
   ok((await p.locator('.ck-bars__col').count()) === 14 && (await p.locator('.ck-bars__n').allInnerTexts()).filter(Boolean).length === 2, 'the chart shows 14 days, with clicks on two of them');
   ok(await p.locator('nav a[href$="/clicks"], aside a[href$="/clicks"]').count() > 0 && !errs.length, 'the menu has the tab, no page errors ' + errs.join(' | '));
   await p.screenshot({ path: path.join(out, 'clicks-desktop.png'), fullPage: true });
