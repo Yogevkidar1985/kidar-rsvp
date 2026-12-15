@@ -301,7 +301,7 @@ export default function InvitationView({ data, token = null, preview = false, ce
   }, [preview, d.entrance, data.hero_url]);
 
   // tell the dashboard that a person opened the invitation, and later that they began to answer
-  const track = useCallback((kind: 'visit' | 'rsvp_start') => {
+  const track = useCallback((kind: 'visit' | 'rsvp_start' | 'rsvp_done') => {
     if (preview || test) return;
     try {
       const once = `kidar:${kind}:${data.slug}:${token ?? ''}`;
@@ -330,10 +330,11 @@ export default function InvitationView({ data, token = null, preview = false, ce
   };
   const onSaved = useCallback((r: RsvpResult) => {
     setMine(r);
+    track('rsvp_done'); // the click that became an answer: the dashboard's last step
     if (!preview && !test) { try { localStorage.setItem(mineKey, JSON.stringify({ status: r.status, adults: r.adults, children: r.children, babies: r.babies })); } catch { /* ignore */ } }
     setGuest((g) => (g ? { ...g, ...r } : g));
     if (r.status === 'attending' && d.celebrate.enabled) setBurst((n) => n + 1);
-  }, [d.celebrate.enabled, mineKey, preview, test]);
+  }, [d.celebrate.enabled, mineKey, preview, test, track]);
   const flash = (t: string) => { setNote(t); window.setTimeout(() => setNote(''), 2200); };
   // What a guest passes on is the event's general link, never their own: a personal link lets its holder answer in the guest's name.
   const [shareUrl, setShareUrl] = useState('');

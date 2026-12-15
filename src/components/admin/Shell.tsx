@@ -21,6 +21,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     { href: '/whatsapp', label: 'הזמנות WhatsApp', short: 'הזמנות', icon: 'message' },
     { href: '/reminders', label: 'תזכורות', icon: 'bell' },
     { href: '/links', label: 'קישורים', icon: 'link' },
+    { href: '/clicks', label: 'קליקים וכניסות', short: 'קליקים', icon: 'chart' },
   ] },
   { title: 'ניהול', items: [
     { href: '/export', label: 'ייצוא לאקסל', icon: 'download' },
